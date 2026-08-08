@@ -1,0 +1,56 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+
+class Product extends Model
+{
+    use HasFactory;
+
+    protected $fillable = [
+        'category_id',
+        'brand_id',
+        'name',
+        'slug',
+        'sku',
+        'price',
+        'discount_price',
+        'stock',
+        'image',
+        'short_description',
+        'description',
+        'specification',
+        'average_rating',
+        'total_reviews',
+        'status',
+        'is_featured',
+        'created_by',
+    ];
+
+    /**
+     * Product belongs to Category
+     */
+    public function category()
+    {
+        return $this->belongsTo(Category::class);
+    }
+
+    /**
+     * Product belongs to Brand
+     */
+    public function brand()
+    {
+        
+        return $this->belongsTo(Brand::class);
+    }
+
+    /**
+     * Product created by User
+     */
+    public function creator()
+    {
+        return $this->belongsTo(User::class, 'created_by');
+    }
+}
