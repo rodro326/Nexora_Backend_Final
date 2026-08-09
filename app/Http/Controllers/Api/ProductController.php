@@ -121,26 +121,91 @@ public function show(string $id): JsonResponse
     $product = Product::find($id);
 
     if (!$product) {
-
         return response()->json([
             'success' => false,
             'message' => 'Product not found.',
         ], 404);
-        
-
     }
-    return response()->json([
-    'success' => true,
-]);
 
     $imageName = $product->image;
+
+    if ($request->hasFile('image')) {
+
+        if (
+            $product->image &&
+            file_exists(public_path('uploads/products/' . $product->image))
+        ) {
+            unlink(public_path('uploads/products/' . $product->image));
+        }
+
+        $image = $request->file('image');
+
+        $imageName = time() . '.' . $image->getClientOriginalExtension();
+
+        $image->move(public_path('uploads/products'), $imageName);
+    }
+
+    $product->update([
+
+        'category_id' => $request->category_id,
+
+        'brand_id' => $request->brand_id,
+
+        'name' => $request->name,
+
+        'slug' => Str::slug($request->name),
+
+        'price' => $request->price,
+
+        'discount_price' => $request->discount_price,
+
+        'stock' => $request->stock,
+
+        'image' => $imageName,
+
+        'short_description' => $request->short_description,
+
+        'description' => $request->description,
+
+        'specification' => $request->specification,
+
+        'status' => $request->status,
+
+        'is_featured' => $request->is_featured,
+
+    ]);
+
+    return response()->json([
+        'success' => true,
+        'message' => 'Product updated successfully.',
+        'data' => $product,
+    ], 200);
 }
 
     /**
      * Remove the specified resource from storage.
      */
     public function destroy(string $id)
-    {
-        //
+{
+    $product = Product::find($id);
+
+    if (!$product) {
+        return response()->json([
+            'success' => false,
+            'message' => 'Product not found.'
+        ], 404);
     }
+
+    // Delete image if exists
+    if ($product->image && file_exists(public_path('uploads/products/' . $product->image))) {
+        unlink(public_path('uploads/products/' . $product->image));
+    }
+
+    $product->delete();
+
+    return response()->json([
+        'success' => true,
+        'message' => 'Product deleted successfully.'
+    ], 200);
+}
 }

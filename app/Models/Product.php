@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use App\Models\Inventory;
 
 class Product extends Model
 {
@@ -28,6 +29,10 @@ class Product extends Model
         'is_featured',
         'created_by',
     ];
+    public function inventory()
+{
+    return $this->hasOne(Inventory::class);
+}
 
     /**
      * Product belongs to Category

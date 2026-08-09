@@ -18,13 +18,17 @@ class User extends Authenticatable
      * @var array<int, string>
      */
     protected $fillable = [
-    'name',
-    'email',
-    'password',
-    'role',
-    'otp',
-    'otp_expire_at',
-];
+        'name',
+        'email',
+        'password',
+        'role',
+        'status',
+        'otp',
+        'otp_expire_at',
+        'email_verified_at',
+        'google_id',
+        'avatar',
+    ];
 
     /**
      * The attributes that should be hidden for serialization.
@@ -34,6 +38,8 @@ class User extends Authenticatable
     protected $hidden = [
         'password',
         'remember_token',
+        'otp',
+        'otp_expire_at',
     ];
 
     /**
@@ -43,6 +49,7 @@ class User extends Authenticatable
      */
     protected $casts = [
         'email_verified_at' => 'datetime',
+        'otp_expire_at' => 'datetime',
         'password' => 'hashed',
     ];
 }
