@@ -57,8 +57,7 @@ public function index(): JsonResponse
     'name' => $request->name,
 
     'slug' => Str::slug($request->name),
-
-    'sku' => strtoupper(Str::random(8)),
+    'sku' => strtoupper($request->sku),
 
     'price' => $request->price,
 
@@ -73,6 +72,7 @@ public function index(): JsonResponse
     'description' => $request->description,
 
     'specification' => $request->specification,
+    'warranty' => $request->warranty,
 
     'status' => $request->status,
 
@@ -116,7 +116,7 @@ public function show(string $id): JsonResponse
     /**
      * Update the specified resource in storage.
      */
-    public function update(StoreProductRequest $request, string $id): JsonResponse
+   public function update(StoreProductRequest $request, string $id): JsonResponse
 {
     $product = Product::find($id);
 
@@ -146,33 +146,23 @@ public function show(string $id): JsonResponse
     }
 
     $product->update([
-
         'category_id' => $request->category_id,
-
         'brand_id' => $request->brand_id,
-
         'name' => $request->name,
-
         'slug' => Str::slug($request->name),
 
+        'sku' => strtoupper($request->sku),
+
         'price' => $request->price,
-
         'discount_price' => $request->discount_price,
-
         'stock' => $request->stock,
-
         'image' => $imageName,
-
         'short_description' => $request->short_description,
-
         'description' => $request->description,
-
         'specification' => $request->specification,
-
+        'warranty' => $request->warranty,
         'status' => $request->status,
-
         'is_featured' => $request->is_featured,
-
     ]);
 
     return response()->json([
@@ -185,6 +175,23 @@ public function show(string $id): JsonResponse
     /**
      * Remove the specified resource from storage.
      */
+    
+    /**
+ * Get products by category
+ */
+public function categoryProducts(string $category): JsonResponse
+{
+    $products = Product::with(['category', 'brand'])
+        ->where('category_id', $category)
+        ->latest()
+        ->get();
+
+    return response()->json([
+        'success' => true,
+        'message' => 'Category products fetched successfully.',
+        'data' => $products,
+    ], 200);
+}
     public function destroy(string $id)
 {
     $product = Product::find($id);

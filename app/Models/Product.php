@@ -23,16 +23,18 @@ class Product extends Model
         'short_description',
         'description',
         'specification',
+        'warranty',
         'average_rating',
         'total_reviews',
         'status',
         'is_featured',
         'created_by',
     ];
+
     public function inventory()
-{
-    return $this->hasOne(Inventory::class);
-}
+    {
+        return $this->hasOne(Inventory::class);
+    }
 
     /**
      * Product belongs to Category
@@ -47,7 +49,6 @@ class Product extends Model
      */
     public function brand()
     {
-        
         return $this->belongsTo(Brand::class);
     }
 

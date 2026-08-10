@@ -49,7 +49,15 @@ class User extends Authenticatable
      */
     protected $casts = [
         'email_verified_at' => 'datetime',
-        'otp_expire_at' => 'datetime',
-        'password' => 'hashed',
+        'otp_expire_at'     => 'datetime',
+        'password'          => 'hashed',
     ];
+
+    /**
+     * Customer Orders
+     */
+    public function orders()
+    {
+        return $this->hasMany(Order::class, 'customer_id');
+    }
 }
