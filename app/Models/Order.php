@@ -19,7 +19,7 @@ class Order extends Model
     ];
 
     /**
-     * Customer
+     * Order belongs to the logged-in User
      */
     public function customer()
     {
@@ -31,6 +31,14 @@ class Order extends Model
      */
     public function items()
     {
-        return $this->hasMany(OrderItem::class);
+        return $this->hasMany(OrderItem::class, 'order_id');
+    }
+
+    /**
+     * Refund Request
+     */
+    public function refundRequest()
+    {
+        return $this->hasOne(RefundRequest::class, 'order_id');
     }
 }

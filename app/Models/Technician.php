@@ -15,6 +15,7 @@ class Technician extends Authenticatable
         'email',
         'phone',
         'password',
+        'picture',
         'specialization',
         'address',
         'status',

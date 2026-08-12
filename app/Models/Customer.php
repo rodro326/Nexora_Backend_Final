@@ -10,14 +10,17 @@ class Customer extends Model
     use HasFactory;
 
     protected $fillable = [
-
         'name',
-
         'email',
-
         'address',
-
         'status',
-
     ];
+
+    /**
+     * Customer Orders
+     */
+    public function orders()
+    {
+        return $this->hasMany(Order::class, 'customer_id');
+    }
 }
