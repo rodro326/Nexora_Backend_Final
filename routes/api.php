@@ -10,6 +10,7 @@ use App\Http\Controllers\Api\ProductController;
 use App\Http\Controllers\Api\InventoryController;
 use App\Http\Controllers\Api\UserController;
 use App\Http\Controllers\Api\OrderController;
+use App\Http\Controllers\Api\AiController;
 use App\Http\Controllers\TechnicianController;
 
 
@@ -133,6 +134,21 @@ Route::delete(
 
 
 // =====================================================
+// AI APIs
+// =====================================================
+
+Route::post(
+    '/ai/chat',
+    [AiController::class, 'chat']
+);
+
+Route::post(
+    '/ai/recommendation',
+    [AiController::class, 'recommendation']
+);
+
+
+// =====================================================
 // PROTECTED APIs
 // =====================================================
 
@@ -163,7 +179,6 @@ Route::middleware('auth:sanctum')->group(function () {
     // ADMIN ORDERS
     // =================================================
 
-    // Get all orders for Admin Panel
     Route::get(
         '/admin/orders',
         [OrderController::class, 'adminIndex']
@@ -174,7 +189,6 @@ Route::middleware('auth:sanctum')->group(function () {
     // CUSTOMER ORDERS
     // =================================================
 
-    // Get logged-in customer's orders
     Route::get(
         '/orders',
         [OrderController::class, 'index']
@@ -199,7 +213,6 @@ Route::middleware('auth:sanctum')->group(function () {
     // COD ORDER CANCELLATION
     // =================================================
 
-    // Customer can cancel eligible COD order
     Route::post(
         '/orders/{id}/cancel',
         [OrderController::class, 'cancel']
@@ -210,7 +223,6 @@ Route::middleware('auth:sanctum')->group(function () {
     // ONLINE PAYMENT REFUND
     // =================================================
 
-    // Customer can request refund for eligible online order
     Route::post(
         '/orders/{id}/refund',
         [OrderController::class, 'refund']
