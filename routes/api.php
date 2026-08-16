@@ -11,6 +11,7 @@ use App\Http\Controllers\Api\InventoryController;
 use App\Http\Controllers\Api\UserController;
 use App\Http\Controllers\Api\OrderController;
 use App\Http\Controllers\Api\AiController;
+use App\Http\Controllers\Api\ServiceBookingController;
 use App\Http\Controllers\TechnicianController;
 
 
@@ -38,35 +39,51 @@ Route::post(
 // PUBLIC APIs
 // =====================================================
 
-// Categories
+
+// =====================================================
+// CATEGORIES
+// =====================================================
+
 Route::apiResource(
     'categories',
     CategoryController::class
 );
 
 
-// Brands
+// =====================================================
+// BRANDS
+// =====================================================
+
 Route::apiResource(
     'brands',
     BrandController::class
 );
 
 
-// Products
+// =====================================================
+// PRODUCTS
+// =====================================================
+
 Route::apiResource(
     'products',
     ProductController::class
 );
 
 
-// Category Products
+// =====================================================
+// CATEGORY PRODUCTS
+// =====================================================
+
 Route::get(
     '/categories/{category}/products',
     [ProductController::class, 'categoryProducts']
 );
 
 
-// Inventories
+// =====================================================
+// INVENTORIES
+// =====================================================
+
 Route::apiResource(
     'inventories',
     InventoryController::class
@@ -168,11 +185,17 @@ Route::middleware('auth:sanctum')->group(function () {
     // CURRENT LOGGED-IN USER
     // =================================================
 
-    Route::get('/user', function (Request $request) {
+    Route::get(
+        '/user',
+        function (Request $request) {
 
-        return $request->user();
+            return response()->json([
+                'success' => true,
+                'user' => $request->user(),
+            ]);
 
-    });
+        }
+    );
 
 
     // =================================================
@@ -186,23 +209,49 @@ Route::middleware('auth:sanctum')->group(function () {
 
 
     // =================================================
+    // ADMIN SERVICE BOOKINGS
+    // =================================================
+
+    // Admin: view all service bookings
+    Route::get(
+        '/admin/service-bookings',
+        [ServiceBookingController::class, 'adminIndex']
+    );
+
+
+    // Admin: assign technician
+    Route::patch(
+        '/admin/service-bookings/{id}/assign-technician',
+        [ServiceBookingController::class, 'assignTechnician']
+    );
+
+
+    // Admin: update service booking status
+    Route::patch(
+        '/admin/service-bookings/{id}/status',
+        [ServiceBookingController::class, 'updateStatus']
+    );
+
+
+    // =================================================
     // CUSTOMER ORDERS
     // =================================================
 
+    // Customer: view all orders
     Route::get(
         '/orders',
         [OrderController::class, 'index']
     );
 
 
-    // Create new order
+    // Customer: create order
     Route::post(
         '/orders',
         [OrderController::class, 'store']
     );
 
 
-    // Get one specific customer order
+    // Customer: view specific order
     Route::get(
         '/orders/{id}',
         [OrderController::class, 'show']
@@ -226,6 +275,43 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post(
         '/orders/{id}/refund',
         [OrderController::class, 'refund']
+    );
+
+
+    // =================================================
+    // SERVICE BOOKINGS
+    // =================================================
+
+    // Customer: create service booking
+    Route::post(
+        '/service-bookings',
+        [ServiceBookingController::class, 'store']
+    );
+
+
+    // Customer: view all own service bookings
+    Route::get(
+        '/service-bookings',
+        [ServiceBookingController::class, 'index']
+    );
+
+
+    // Customer: view one own service booking
+    Route::get(
+        '/service-bookings/{id}',
+        [ServiceBookingController::class, 'show']
+    );
+
+
+    // =================================================
+    // CUSTOMER SERVICE BOOKING CANCELLATION
+    // =================================================
+
+    // Customer can cancel their service request
+    // within 30 minutes of creation.
+    Route::post(
+        '/service-bookings/{id}/cancel',
+        [ServiceBookingController::class, 'cancel']
     );
 
 });
