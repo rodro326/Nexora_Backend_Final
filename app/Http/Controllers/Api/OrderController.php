@@ -39,7 +39,11 @@ class OrderController extends Controller
     public function store(Request $request)
     {
         $validated = $request->validate([
-            'items' => ['required', 'array', 'min:1'],
+            'items' => [
+                'required',
+                'array',
+                'min:1',
+            ],
 
             'items.*.product_id' => [
                 'required',
@@ -102,6 +106,7 @@ class OrderController extends Controller
                 */
 
                 do {
+
                     $orderNumber =
                         'MOLLA-' .
                         strtoupper(
@@ -123,11 +128,13 @@ class OrderController extends Controller
                 */
 
                 $notes = [
+
                     'payment_method' =>
                         $validated['payment_method'],
 
                     'customer_notes' =>
                         $validated['notes'] ?? null,
+
                 ];
 
 
@@ -156,6 +163,7 @@ class OrderController extends Controller
 
                     'notes' =>
                         json_encode($notes),
+
                 ]);
 
 
@@ -186,6 +194,7 @@ class OrderController extends Controller
 
                         'subtotal' =>
                             $item['subtotal'],
+
                     ]);
                 }
 
@@ -197,9 +206,11 @@ class OrderController extends Controller
                 */
 
                 return $order->load([
+
                     'customer',
                     'items.product',
                     'refundRequest',
+
                 ]);
             });
 
@@ -211,7 +222,8 @@ class OrderController extends Controller
                 'message' =>
                     'Order created successfully.',
 
-                'order' => $order,
+                'order' =>
+                    $order,
 
             ], 201);
 
@@ -236,12 +248,17 @@ class OrderController extends Controller
     /**
      * Display a specific customer order
      */
-    public function show(Request $request, string $id)
-    {
+    public function show(
+        Request $request,
+        string $id
+    ) {
+
         $order = Order::with([
+
             'customer',
             'items.product',
             'refundRequest',
+
         ])
             ->where(
                 'customer_id',
@@ -251,8 +268,12 @@ class OrderController extends Controller
 
 
         return response()->json([
+
             'success' => true,
-            'order' => $order,
+
+            'order' =>
+                $order,
+
         ]);
     }
 
@@ -272,11 +293,17 @@ class OrderController extends Controller
         |--------------------------------------------------------------------------
         */
 
-        if ($request->user()->role !== 'admin') {
+        if (
+            $request->user()->role !== 'admin'
+        ) {
 
             return response()->json([
+
                 'success' => false,
-                'message' => 'Unauthorized.',
+
+                'message' =>
+                    'Unauthorized.',
+
             ], 403);
         }
 
@@ -285,16 +312,14 @@ class OrderController extends Controller
         |--------------------------------------------------------------------------
         | Get Active Orders
         |--------------------------------------------------------------------------
-        |
-        | Cancelled orders are intentionally excluded
-        | from the Admin Orders page.
-        |
         */
 
         $orders = Order::with([
+
             'customer',
             'items.product',
             'refundRequest',
+
         ])
             ->where(
                 'order_status',
@@ -313,7 +338,9 @@ class OrderController extends Controller
 
                 $notes = [];
 
-                if (!empty($order->notes)) {
+                if (
+                    !empty($order->notes)
+                ) {
 
                     $decodedNotes =
                         json_decode(
@@ -393,6 +420,151 @@ class OrderController extends Controller
             });
 
 
+        return response()->json([
+
+            'success' => true,
+
+            'orders' =>
+                $orders,
+
+        ]);
+    }
+
+
+    // =========================================================
+    // ADMIN PAYMENT
+    // =========================================================
+
+    /**
+     * Admin: Confirm online payment received
+     */
+    public function confirmPayment(
+        Request $request,
+        string $id
+    ) {
+
+        /*
+        |--------------------------------------------------------------------------
+        | Check Admin Role
+        |--------------------------------------------------------------------------
+        */
+
+        if (
+            $request->user()->role !== 'admin'
+        ) {
+
+            return response()->json([
+
+                'success' => false,
+
+                'message' =>
+                    'Unauthorized.',
+
+            ], 403);
+        }
+
+
+        /*
+        |--------------------------------------------------------------------------
+        | Find Order
+        |--------------------------------------------------------------------------
+        */
+
+        $order =
+            Order::findOrFail($id);
+
+
+        /*
+        |--------------------------------------------------------------------------
+        | Get Payment Method
+        |--------------------------------------------------------------------------
+        */
+
+        $notes = [];
+
+        if (
+            !empty($order->notes)
+        ) {
+
+            $decodedNotes =
+                json_decode(
+                    $order->notes,
+                    true
+                );
+
+            if (
+                is_array(
+                    $decodedNotes
+                )
+            ) {
+
+                $notes =
+                    $decodedNotes;
+            }
+        }
+
+
+        $paymentMethod =
+            $notes['payment_method']
+            ?? null;
+
+
+        /*
+        |--------------------------------------------------------------------------
+        | Only Online Payment
+        |--------------------------------------------------------------------------
+        */
+
+        if (
+            $paymentMethod !== 'online'
+        ) {
+
+            return response()->json([
+
+                'success' => false,
+
+                'message' =>
+                    'Only online payments can be confirmed from the payment module.',
+
+            ], 422);
+        }
+
+
+        /*
+        |--------------------------------------------------------------------------
+        | Check Already Paid
+        |--------------------------------------------------------------------------
+        */
+
+        if (
+            $order->payment_status === 'paid'
+        ) {
+
+            return response()->json([
+
+                'success' => false,
+
+                'message' =>
+                    'Payment has already been confirmed.',
+
+            ], 422);
+        }
+
+
+        /*
+        |--------------------------------------------------------------------------
+        | Confirm Payment
+        |--------------------------------------------------------------------------
+        */
+
+        $order->update([
+
+            'payment_status' =>
+                'paid',
+
+        ]);
+
+
         /*
         |--------------------------------------------------------------------------
         | Response
@@ -403,11 +575,25 @@ class OrderController extends Controller
 
             'success' => true,
 
-            'orders' => $orders,
+            'message' =>
+                'Payment confirmed successfully.',
+
+            'order' =>
+                $order->load([
+
+                    'customer',
+                    'items.product',
+                    'refundRequest',
+
+                ]),
 
         ]);
     }
 
+
+    // =========================================================
+    // CUSTOMER ORDER UPDATE
+    // =========================================================
 
     /**
      * Update customer order
@@ -426,18 +612,26 @@ class OrderController extends Controller
         $validated = $request->validate([
 
             'order_status' => [
+
                 'sometimes',
+
                 'in:pending,confirmed,processing,assigned,completed,cancelled',
+
             ],
 
             'payment_status' => [
+
                 'sometimes',
+
                 'in:pending,paid,failed,refunded',
+
             ],
 
             'notes' => [
+
                 'nullable',
                 'string',
+
             ],
 
         ]);
@@ -457,9 +651,11 @@ class OrderController extends Controller
 
             'order' =>
                 $order->load([
+
                     'customer',
                     'items.product',
                     'refundRequest',
+
                 ]),
 
         ]);
@@ -531,7 +727,9 @@ class OrderController extends Controller
 
         $notes = [];
 
-        if (!empty($order->notes)) {
+        if (
+            !empty($order->notes)
+        ) {
 
             $decodedNotes =
                 json_decode(
@@ -627,7 +825,8 @@ class OrderController extends Controller
                 'message' =>
                     'This order is no longer eligible for cancellation. The 3-hour cancellation period has expired.',
 
-                'eligible' => false,
+                'eligible' =>
+                    false,
 
             ], 422);
         }
@@ -642,24 +841,13 @@ class OrderController extends Controller
         $finePercent = 0;
 
 
-        /*
-        | 0 - 30 minutes
-        */
-
         if (
             $elapsedSeconds <= 1800
         ) {
 
             $finePercent = 0;
 
-        }
-
-
-        /*
-        | 30 minutes - 3 hours
-        */
-
-        else {
+        } else {
 
             $finePercent = 10;
         }
@@ -711,7 +899,8 @@ class OrderController extends Controller
             'message' =>
                 'Your COD order has been cancelled successfully.',
 
-            'eligible' => true,
+            'eligible' =>
+                true,
 
             'fine_percent' =>
                 $finePercent,
@@ -721,8 +910,10 @@ class OrderController extends Controller
 
             'order' =>
                 $order->load([
+
                     'customer',
                     'items.product',
+
                 ]),
 
         ]);
@@ -768,15 +959,19 @@ class OrderController extends Controller
             $request->validate([
 
                 'reason' => [
+
                     'required',
                     'string',
                     'max:255',
+
                 ],
 
                 'description' => [
+
                     'nullable',
                     'string',
                     'max:2000',
+
                 ],
 
             ]);
@@ -790,7 +985,9 @@ class OrderController extends Controller
 
         $notes = [];
 
-        if (!empty($order->notes)) {
+        if (
+            !empty($order->notes)
+        ) {
 
             $decodedNotes =
                 json_decode(
@@ -871,7 +1068,9 @@ class OrderController extends Controller
             )->first();
 
 
-        if ($existingRefund) {
+        if (
+            $existingRefund
+        ) {
 
             return response()->json([
 
@@ -915,7 +1114,8 @@ class OrderController extends Controller
                 'message' =>
                     'This order is no longer eligible for a refund. The 3-hour refund period has expired.',
 
-                'eligible' => false,
+                'eligible' =>
+                    false,
 
             ], 422);
         }
@@ -941,23 +1141,13 @@ class OrderController extends Controller
         $finePercent = 0;
 
 
-        /*
-        | 0 - 30 minutes
-        */
-
         if (
             $elapsedSeconds <= 1800
         ) {
 
             $finePercent = 0;
-        }
 
-
-        /*
-        | 30 minutes - 3 hours
-        */
-
-        else {
+        } else {
 
             $finePercent = 10;
         }
@@ -1049,9 +1239,11 @@ class OrderController extends Controller
 
             'order' =>
                 $order->load([
+
                     'customer',
                     'items.product',
                     'refundRequest',
+
                 ]),
 
         ], 201);

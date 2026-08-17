@@ -9,36 +9,66 @@ class Order extends Model
 {
     use HasFactory;
 
+
+    /**
+     * =====================================================
+     * MASS ASSIGNMENT
+     * =====================================================
+     */
     protected $fillable = [
         'order_number',
         'customer_id',
         'total_amount',
         'order_status',
         'payment_status',
+        'payment_method',
+        'transaction_id',
         'notes',
     ];
 
+
     /**
-     * Order belongs to the logged-in User
+     * =====================================================
+     * CUSTOMER
+     * =====================================================
+     *
+     * orders.customer_id
+     * ->
+     * users.id
      */
     public function customer()
     {
-        return $this->belongsTo(User::class, 'customer_id');
+        return $this->belongsTo(
+            User::class,
+            'customer_id'
+        );
     }
 
+
     /**
-     * Order Items
+     * =====================================================
+     * ORDER ITEMS
+     * =====================================================
      */
     public function items()
     {
-        return $this->hasMany(OrderItem::class, 'order_id');
+        return $this->hasMany(
+            OrderItem::class,
+            'order_id'
+        );
     }
 
+
     /**
-     * Refund Request
+     * =====================================================
+     * REFUND REQUEST
+     * =====================================================
      */
     public function refundRequest()
     {
-        return $this->hasOne(RefundRequest::class, 'order_id');
+        return $this->hasOne(
+            RefundRequest::class,
+            'order_id'
+        );
     }
 }

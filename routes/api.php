@@ -12,6 +12,7 @@ use App\Http\Controllers\Api\UserController;
 use App\Http\Controllers\Api\OrderController;
 use App\Http\Controllers\Api\AiController;
 use App\Http\Controllers\Api\ServiceBookingController;
+use App\Http\Controllers\Api\PaymentController;
 use App\Http\Controllers\TechnicianController;
 
 
@@ -33,11 +34,6 @@ Route::post(
     '/verify-otp',
     [AuthController::class, 'verifyOtp']
 );
-
-
-// =====================================================
-// PUBLIC APIs
-// =====================================================
 
 
 // =====================================================
@@ -202,9 +198,116 @@ Route::middleware('auth:sanctum')->group(function () {
     // ADMIN ORDERS
     // =================================================
 
+    // Admin: view all orders
     Route::get(
         '/admin/orders',
         [OrderController::class, 'adminIndex']
+    );
+
+
+    // Admin: confirm online payment for an order
+    Route::patch(
+        '/admin/orders/{id}/confirm-payment',
+        [OrderController::class, 'confirmPayment']
+    );
+
+
+    // =================================================
+    // ADMIN PAYMENTS
+    // =================================================
+
+    // Admin: view all payments
+    Route::get(
+        '/admin/payments',
+        [PaymentController::class, 'adminIndex']
+    );
+
+
+    // =================================================
+    // ADMIN REFUND REQUESTS
+    // =================================================
+
+    // Admin: view all customer refund requests
+    Route::get(
+        '/admin/payments-refunds',
+        [PaymentController::class, 'refunds']
+    );
+
+
+    // =================================================
+    // ADMIN PAYMENT CONFIRMATION
+    // =================================================
+
+    // Admin: confirm online payment
+
+    Route::patch(
+        '/admin/payments/{id}/confirm',
+        [PaymentController::class, 'confirm']
+    );
+
+    Route::post(
+        '/admin/payments/{id}/confirm',
+        [PaymentController::class, 'confirm']
+    );
+
+
+    // =================================================
+    // ADMIN REFUND APPROVAL
+    // =================================================
+
+    // Admin: approve customer refund request
+    //
+    // IMPORTANT:
+    // এখানে {id} হলো RefundRequest ID.
+    //
+    // Example:
+    //
+    // RefundRequest ID = 3
+    //
+    // PATCH /api/admin/payments/3/approve
+    //
+    // অথবা
+    //
+    // POST /api/admin/payments/3/approve
+
+    Route::patch(
+        '/admin/payments/{id}/approve',
+        [PaymentController::class, 'approveRefund']
+    );
+
+    Route::post(
+        '/admin/payments/{id}/approve',
+        [PaymentController::class, 'approveRefund']
+    );
+
+
+    // =================================================
+    // ADMIN REFUND COMPLETION
+    // =================================================
+
+    // Admin: complete approved refund
+    //
+    // IMPORTANT:
+    // এখানে {id} হলো RefundRequest ID.
+    //
+    // Example:
+    //
+    // RefundRequest ID = 3
+    //
+    // PATCH /api/admin/payments/3/refund
+    //
+    // অথবা
+    //
+    // POST /api/admin/payments/3/refund
+
+    Route::patch(
+        '/admin/payments/{id}/refund',
+        [PaymentController::class, 'refund']
+    );
+
+    Route::post(
+        '/admin/payments/{id}/refund',
+        [PaymentController::class, 'refund']
     );
 
 
@@ -237,7 +340,7 @@ Route::middleware('auth:sanctum')->group(function () {
     // CUSTOMER ORDERS
     // =================================================
 
-    // Customer: view all orders
+    // Customer: view all own orders
     Route::get(
         '/orders',
         [OrderController::class, 'index']
@@ -262,6 +365,7 @@ Route::middleware('auth:sanctum')->group(function () {
     // COD ORDER CANCELLATION
     // =================================================
 
+    // Customer: cancel COD order
     Route::post(
         '/orders/{id}/cancel',
         [OrderController::class, 'cancel']
@@ -269,9 +373,10 @@ Route::middleware('auth:sanctum')->group(function () {
 
 
     // =================================================
-    // ONLINE PAYMENT REFUND
+    // ONLINE PAYMENT REFUND REQUEST
     // =================================================
 
+    // Customer: request refund for online payment
     Route::post(
         '/orders/{id}/refund',
         [OrderController::class, 'refund']
@@ -279,7 +384,7 @@ Route::middleware('auth:sanctum')->group(function () {
 
 
     // =================================================
-    // SERVICE BOOKINGS
+    // CUSTOMER SERVICE BOOKINGS
     // =================================================
 
     // Customer: create service booking
@@ -307,8 +412,9 @@ Route::middleware('auth:sanctum')->group(function () {
     // CUSTOMER SERVICE BOOKING CANCELLATION
     // =================================================
 
-    // Customer can cancel their service request
+    // Customer: cancel service request
     // within 30 minutes of creation.
+
     Route::post(
         '/service-bookings/{id}/cancel',
         [ServiceBookingController::class, 'cancel']
