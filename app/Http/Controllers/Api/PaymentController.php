@@ -10,147 +10,389 @@ use Illuminate\Support\Facades\DB;
 
 class PaymentController extends Controller
 {
-    /**
-     * =====================================================
-     * ADMIN: VIEW ALL PAYMENTS
-     * =====================================================
-     *
-     * GET /api/admin/payments
-     */
+    /*
+    |--------------------------------------------------------------------------
+    | PAYMENT METHOD
+    |--------------------------------------------------------------------------
+    */
+
+    private function getPaymentMethod(Order $order): string
+    {
+        $notes = $this->getNotes($order);
+
+        return $notes['payment_method']
+            ?? $notes['paymentMethod']
+            ?? $order->payment_method
+            ?? 'unknown';
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | PAYMENT TYPE
+    |--------------------------------------------------------------------------
+    */
+
+    private function getPaymentType(Order $order): string
+    {
+        $method = strtolower(
+            trim(
+                (string) $this->getPaymentMethod($order)
+            )
+        );
+
+        if (in_array($method, [
+            'cod',
+            'cash_on_delivery',
+            'cash on delivery',
+            'cash-on-delivery',
+            'cashdelivery',
+            'cash_delivery',
+        ], true)) {
+            return 'cod';
+        }
+
+        if (in_array($method, [
+            'online',
+            'online_payment',
+            'online payment',
+            'online-payment',
+            'card',
+            'bkash',
+            'nagad',
+            'sslcommerz',
+            'stripe',
+        ], true)) {
+            return 'online';
+        }
+
+        return $method;
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | PAYMENT TYPE LABEL
+    |--------------------------------------------------------------------------
+    */
+
+    private function getPaymentTypeLabel(Order $order): string
+    {
+        $type = $this->getPaymentType($order);
+
+        if ($type === 'cod') {
+            return 'Cash on Delivery';
+        }
+
+        if ($type === 'online') {
+            return 'Online Banking';
+        }
+
+        return ucfirst(
+            str_replace('_', ' ', $type)
+        );
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | GET NOTES SAFELY
+    |--------------------------------------------------------------------------
+    */
+
+    private function getNotes(Order $order): array
+    {
+        if (empty($order->notes)) {
+            return [];
+        }
+
+        $decoded = json_decode(
+            $order->notes,
+            true
+        );
+
+        if (is_array($decoded)) {
+            return $decoded;
+        }
+
+        return [];
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | CHECK ADMIN RECEIVED
+    |--------------------------------------------------------------------------
+    */
+
+    private function isAdminReceived(Order $order): bool
+    {
+        $notes = $this->getNotes($order);
+
+        $adminReceived =
+            $notes['admin_received'] ?? false;
+
+        return
+            $adminReceived === true
+            || $adminReceived === 1
+            || $adminReceived === '1'
+            || $adminReceived === 'true';
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | CHECK TECHNICIAN RECEIVED
+    |--------------------------------------------------------------------------
+    */
+
+    private function isTechnicianReceived(Order $order): bool
+    {
+        return
+            $order->technician_received === true
+            || $order->technician_received === 1
+            || $order->technician_received === '1'
+            || $order->technician_received === 'true';
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | PAYMENT STATUS
+    |--------------------------------------------------------------------------
+    */
+
+    private function getPaymentStatus(Order $order): string
+    {
+        $paymentType =
+            $this->getPaymentType($order);
+
+        $orderPaymentStatus = strtolower(
+            trim(
+                (string) (
+                    $order->payment_status
+                    ?? 'pending'
+                )
+            )
+        );
+
+        /*
+         * Refunded stays refunded.
+         */
+        if ($orderPaymentStatus === 'refunded') {
+            return 'refunded';
+        }
+
+        /*
+         * COD:
+         * Only technician received means
+         * payment received.
+         */
+        if ($paymentType === 'cod') {
+            return $this->isTechnicianReceived($order)
+                ? 'received'
+                : 'pending';
+        }
+
+        /*
+         * Online:
+         * Only admin confirmation means
+         * payment received.
+         */
+        if ($paymentType === 'online') {
+            return $this->isAdminReceived($order)
+                ? 'received'
+                : 'pending';
+        }
+
+        return 'pending';
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | ADMIN PAYMENT LIST
+    |--------------------------------------------------------------------------
+    */
+
     public function adminIndex(Request $request)
     {
         return $this->index($request);
     }
 
-
-    /**
-     * =====================================================
-     * ADMIN: VIEW ALL PAYMENTS
-     * =====================================================
-     */
     public function index(Request $request)
     {
+        /*
+         * IMPORTANT:
+         *
+         * Cancelled orders should NOT appear
+         * inside Admin Payments.
+         *
+         * We keep normal orders only.
+         */
         $orders = Order::with('customer')
+            ->where(function ($query) {
+                $query->whereNull('order_status')
+                    ->orWhereNotIn('order_status', [
+                        'cancelled',
+                        'canceled',
+                    ]);
+            })
             ->latest()
             ->get();
 
-        $payments = $orders->map(function ($order) {
+        $payments = $orders
+            ->map(function ($order) {
 
-            /*
-            |--------------------------------------------------------------------------
-            | Decode Notes
-            |--------------------------------------------------------------------------
-            */
+                $notes =
+                    $this->getNotes($order);
 
-            $notes = [];
+                $paymentMethod =
+                    $this->getPaymentMethod($order);
 
-            if (!empty($order->notes)) {
+                $paymentType =
+                    $this->getPaymentType($order);
 
-                $decoded = json_decode(
-                    $order->notes,
-                    true
-                );
+                $paymentTypeLabel =
+                    $this->getPaymentTypeLabel($order);
 
-                if (is_array($decoded)) {
-                    $notes = $decoded;
-                }
-            }
+                $adminReceived =
+                    $this->isAdminReceived($order);
 
+                $technicianReceived =
+                    $this->isTechnicianReceived($order);
 
-            /*
-            |--------------------------------------------------------------------------
-            | Payment Method
-            |--------------------------------------------------------------------------
-            */
+                $paymentStatus =
+                    $this->getPaymentStatus($order);
 
-            $paymentMethod =
-                $notes['payment_method']
-                ?? $order->payment_method
-                ?? 'unknown';
+                $transactionId =
+                    $notes['transaction_id']
+                    ?? $notes['transactionId']
+                    ?? $order->transaction_id
+                    ?? 'PAY-' . $order->id;
 
+                $customer =
+                    $order->customer;
 
-            /*
-            |--------------------------------------------------------------------------
-            | Transaction ID
-            |--------------------------------------------------------------------------
-            */
-
-            $transactionId =
-                $notes['transaction_id']
-                ?? $notes['transactionId']
-                ?? $order->transaction_id
-                ?? 'PAY-' . $order->id;
-
-
-            /*
-            |--------------------------------------------------------------------------
-            | Customer
-            |--------------------------------------------------------------------------
-            */
-
-            $customer = $order->customer;
-
-
-            /*
-            |--------------------------------------------------------------------------
-            | Payment
-            |--------------------------------------------------------------------------
-            */
-
-            return [
-
-                'id' =>
-                    $order->id,
-
-                'order_id' =>
-                    $order->id,
-
-                'order_number' =>
-                    $order->order_number
-                    ?? 'ORD-' . $order->id,
-
-                'transaction_id' =>
-                    $transactionId,
-
-                'customer' => [
-
-                    'id' =>
-                        $customer?->id,
-
-                    'name' =>
-                        $customer?->name
-                        ?? 'Unknown Customer',
-
-                    'email' =>
-                        $customer?->email
-                        ?? null,
-                ],
-
-                'amount' =>
+                $amount =
                     (float) (
                         $order->total_amount
                         ?? 0
-                    ),
+                    );
 
-                'payment_method' =>
-                    $paymentMethod,
+                /*
+                 * Only RECEIVED payments contribute
+                 * to received amount.
+                 */
+                $receivedAmount =
+                    $paymentStatus === 'received'
+                        ? $amount
+                        : 0;
 
-                'payment_status' =>
-                    $order->payment_status
-                    ?? 'pending',
+                return [
 
-                'order_status' =>
-                    $order->order_status
-                    ?? 'pending',
+                    'id' =>
+                        $order->id,
 
-                'created_at' =>
-                    $order->created_at,
+                    'order_id' =>
+                        $order->id,
 
-                'updated_at' =>
-                    $order->updated_at,
-            ];
-        });
+                    'order_number' =>
+                        $order->order_number
+                        ?? 'ORD-' . $order->id,
 
+                    'transaction_id' =>
+                        $transactionId,
+
+                    'customer' => [
+
+                        'id' =>
+                            $customer?->id,
+
+                        'name' =>
+                            $customer?->name
+                            ?? 'Unknown Customer',
+
+                        'email' =>
+                            $customer?->email
+                            ?? null,
+                    ],
+
+                    'amount' =>
+                        $amount,
+
+                    /*
+                     * Only received payment amount.
+                     *
+                     * Pending = 0
+                     * Refunded = 0
+                     * Received = actual amount
+                     */
+                    'received_amount' =>
+                        $receivedAmount,
+
+                    'payment_type' =>
+                        $paymentType,
+
+                    'payment_type_label' =>
+                        $paymentTypeLabel,
+
+                    'payment_method' =>
+                        $paymentMethod,
+
+                    /*
+                     * Frontend uses this status.
+                     */
+                    'payment_status' =>
+                        $paymentStatus,
+
+                    /*
+                     * Online payment:
+                     * admin confirmation.
+                     */
+                    'admin_received' =>
+                        $adminReceived,
+
+                    /*
+                     * COD payment:
+                     * technician confirmation.
+                     */
+                    'technician_received' =>
+                        $technicianReceived,
+
+                    /*
+                     * Original database payment status.
+                     */
+                    'order_payment_status' =>
+                        $order->payment_status
+                        ?? 'pending',
+
+                    /*
+                     * Order status.
+                     */
+                    'order_status' =>
+                        $order->order_status
+                        ?? 'pending',
+
+                    'created_at' =>
+                        $order->created_at,
+
+                    'updated_at' =>
+                        $order->updated_at,
+                ];
+            })
+            ->values();
+
+        /*
+         * Calculate total received amount.
+         *
+         * IMPORTANT:
+         * Pending and refunded payments are NOT included.
+         */
+        $receivedAmount = $payments->sum(
+            'received_amount'
+        );
+
+        $receivedCount = $payments
+            ->where('payment_status', 'received')
+            ->count();
+
+        $pendingCount = $payments
+            ->where('payment_status', 'pending')
+            ->count();
 
         return response()->json([
 
@@ -159,24 +401,33 @@ class PaymentController extends Controller
             'payments' =>
                 $payments,
 
+            /*
+             * Summary values for frontend.
+             */
+            'summary' => [
+
+                'received_amount' =>
+                    (float) $receivedAmount,
+
+                'received_count' =>
+                    $receivedCount,
+
+                'pending_count' =>
+                    $pendingCount,
+
+                'payment_checks' =>
+                    $payments->count(),
+            ],
+
         ]);
     }
 
+    /*
+    |--------------------------------------------------------------------------
+    | REFUND LIST
+    |--------------------------------------------------------------------------
+    */
 
-    /**
-     * =====================================================
-     * ADMIN: VIEW REFUND REQUESTS
-     * =====================================================
-     *
-     * GET /api/admin/payments-refunds
-     *
-     * এখানে customer-এর সব refund request আসবে।
-     *
-     * pending
-     * approved
-     * rejected
-     * completed
-     */
     public function refunds(Request $request)
     {
         $refunds = RefundRequest::with([
@@ -186,83 +437,100 @@ class PaymentController extends Controller
             ->latest()
             ->get();
 
+        $refunds = $refunds
+            ->map(function ($refund) {
 
-        $refunds = $refunds->map(function ($refund) {
+                $order =
+                    $refund->order;
 
-            return [
+                if (!$order) {
+                    return null;
+                }
 
-                'id' =>
-                    $refund->id,
+                /*
+                 * Only online payment refund requests.
+                 */
+                if (
+                    $this->getPaymentType($order)
+                    !== 'online'
+                ) {
+                    return null;
+                }
 
-                'order_id' =>
-                    $refund->order_id,
-
-                'order_number' =>
-                    $refund->order?->order_number
-                    ?? 'ORD-' . $refund->order_id,
-
-                'customer' => [
+                return [
 
                     'id' =>
-                        $refund->customer?->id,
+                        $refund->id,
 
-                    'name' =>
-                        $refund->customer?->name
-                        ?? 'Unknown Customer',
+                    'order_id' =>
+                        $refund->order_id,
 
-                    'email' =>
-                        $refund->customer?->email
-                        ?? null,
-                ],
+                    'order_number' =>
+                        $order->order_number
+                        ?? 'ORD-' . $refund->order_id,
 
-                'original_amount' =>
-                    (float) (
-                        $refund->original_amount
-                        ?? 0
-                    ),
+                    'customer' => [
 
-                'fine_percent' =>
-                    (float) (
-                        $refund->fine_percent
-                        ?? 0
-                    ),
+                        'id' =>
+                            $refund->customer?->id,
 
-                'fine_amount' =>
-                    (float) (
-                        $refund->fine_amount
-                        ?? 0
-                    ),
+                        'name' =>
+                            $refund->customer?->name
+                            ?? 'Unknown Customer',
 
-                'refund_amount' =>
-                    (float) (
-                        $refund->refund_amount
-                        ?? 0
-                    ),
+                        'email' =>
+                            $refund->customer?->email
+                            ?? null,
+                    ],
 
-                'reason' =>
-                    $refund->reason,
+                    'original_amount' =>
+                        (float) (
+                            $refund->original_amount
+                            ?? 0
+                        ),
 
-                'description' =>
-                    $refund->description,
+                    'fine_percent' =>
+                        (float) (
+                            $refund->fine_percent
+                            ?? 0
+                        ),
 
-                'status' =>
-                    $refund->status,
+                    'fine_amount' =>
+                        (float) (
+                            $refund->fine_amount
+                            ?? 0
+                        ),
 
-                'admin_note' =>
-                    $refund->admin_note,
+                    'refund_amount' =>
+                        (float) (
+                            $refund->refund_amount
+                            ?? 0
+                        ),
 
-                'reviewed_at' =>
-                    $refund->reviewed_at,
+                    'reason' =>
+                        $refund->reason,
 
-                'created_at' =>
-                    $refund->created_at,
+                    'description' =>
+                        $refund->description,
 
-                'updated_at' =>
-                    $refund->updated_at,
+                    'status' =>
+                        $refund->status,
 
-            ];
-        });
+                    'admin_note' =>
+                        $refund->admin_note,
 
+                    'reviewed_at' =>
+                        $refund->reviewed_at,
+
+                    'created_at' =>
+                        $refund->created_at,
+
+                    'updated_at' =>
+                        $refund->updated_at,
+                ];
+            })
+            ->filter()
+            ->values();
 
         return response()->json([
 
@@ -274,46 +542,23 @@ class PaymentController extends Controller
         ]);
     }
 
+    /*
+    |--------------------------------------------------------------------------
+    | APPROVE REFUND
+    |--------------------------------------------------------------------------
+    */
 
-    /**
-     * =====================================================
-     * ADMIN: APPROVE REFUND REQUEST
-     * =====================================================
-     *
-     * PATCH /api/admin/payments/{id}/approve
-     * POST  /api/admin/payments/{id}/approve
-     *
-     * IMPORTANT:
-     *
-     * এখানে $id = refund_requests.id
-     *
-     * Approve করলে:
-     *
-     * refund_requests.status = approved
-     *
-     * কিন্তু order payment_status এখনই refunded হবে না।
-     *
-     * কারণ approve এবং actual refund দুইটা আলাদা step।
-     */
     public function approveRefund(
         Request $request,
         $id
     ) {
-
-        /*
-        |--------------------------------------------------------------------------
-        | Find Refund Request
-        |--------------------------------------------------------------------------
-        */
-
-        $refundRequest = RefundRequest::with([
-            'order',
-            'customer',
-        ])->find($id);
-
+        $refundRequest =
+            RefundRequest::with([
+                'order',
+                'customer',
+            ])->find($id);
 
         if (!$refundRequest) {
-
             return response()->json([
 
                 'success' => false,
@@ -324,18 +569,7 @@ class PaymentController extends Controller
             ], 404);
         }
 
-
-        /*
-        |--------------------------------------------------------------------------
-        | Already Approved
-        |--------------------------------------------------------------------------
-        */
-
-        if (
-            $refundRequest->status ===
-            'approved'
-        ) {
-
+        if ($refundRequest->status === 'approved') {
             return response()->json([
 
                 'success' => false,
@@ -346,18 +580,7 @@ class PaymentController extends Controller
             ], 422);
         }
 
-
-        /*
-        |--------------------------------------------------------------------------
-        | Already Completed
-        |--------------------------------------------------------------------------
-        */
-
-        if (
-            $refundRequest->status ===
-            'completed'
-        ) {
-
+        if ($refundRequest->status === 'completed') {
             return response()->json([
 
                 'success' => false,
@@ -368,18 +591,7 @@ class PaymentController extends Controller
             ], 422);
         }
 
-
-        /*
-        |--------------------------------------------------------------------------
-        | Rejected
-        |--------------------------------------------------------------------------
-        */
-
-        if (
-            $refundRequest->status ===
-            'rejected'
-        ) {
-
+        if ($refundRequest->status === 'rejected') {
             return response()->json([
 
                 'success' => false,
@@ -390,18 +602,7 @@ class PaymentController extends Controller
             ], 422);
         }
 
-
-        /*
-        |--------------------------------------------------------------------------
-        | Only Pending Can Be Approved
-        |--------------------------------------------------------------------------
-        */
-
-        if (
-            $refundRequest->status !==
-            'pending'
-        ) {
-
+        if ($refundRequest->status !== 'pending') {
             return response()->json([
 
                 'success' => false,
@@ -412,19 +613,10 @@ class PaymentController extends Controller
             ], 422);
         }
 
-
-        /*
-        |--------------------------------------------------------------------------
-        | Get Order
-        |--------------------------------------------------------------------------
-        */
-
         $order =
             $refundRequest->order;
 
-
         if (!$order) {
-
             return response()->json([
 
                 'success' => false,
@@ -435,56 +627,98 @@ class PaymentController extends Controller
             ], 404);
         }
 
-
         /*
-        |--------------------------------------------------------------------------
-        | Order Payment Must Be Paid
-        |--------------------------------------------------------------------------
-        */
+         * Cancelled order cannot be processed
+         * through payment refund flow here.
+         */
+        $orderStatus = strtolower(
+            trim(
+                (string) (
+                    $order->order_status
+                    ?? ''
+                )
+            )
+        );
 
-        if (
-            $order->payment_status !==
-            'paid'
-        ) {
-
+        if (in_array($orderStatus, [
+            'cancelled',
+            'canceled',
+        ], true)) {
             return response()->json([
 
                 'success' => false,
 
                 'message' =>
-                    'This order payment is not currently marked as paid.',
+                    'Cancelled orders cannot be processed for payment refund.',
 
             ], 422);
         }
 
+        /*
+         * Only online payments can be refunded.
+         */
+        if (
+            $this->getPaymentType($order)
+            !== 'online'
+        ) {
+            return response()->json([
+
+                'success' => false,
+
+                'message' =>
+                    'Only online payments can be refunded.',
+
+            ], 422);
+        }
 
         /*
-        |--------------------------------------------------------------------------
-        | Admin Note
-        |--------------------------------------------------------------------------
-        */
+         * Admin must receive payment first.
+         */
+        if (!$this->isAdminReceived($order)) {
+            return response()->json([
+
+                'success' => false,
+
+                'message' =>
+                    'Payment must be received by admin before refund.',
+
+            ], 422);
+        }
+
+        $paymentStatus = strtolower(
+            trim(
+                (string) (
+                    $order->payment_status
+                    ?? 'pending'
+                )
+            )
+        );
+
+        if (!in_array(
+            $paymentStatus,
+            ['paid', 'received'],
+            true
+        )) {
+            return response()->json([
+
+                'success' => false,
+
+                'message' =>
+                    'This order payment is not currently marked as received.',
+
+            ], 422);
+        }
 
         $validated =
             $request->validate([
 
                 'admin_note' => [
-
                     'nullable',
-
                     'string',
-
                     'max:2000',
-
                 ],
 
             ]);
-
-
-        /*
-        |--------------------------------------------------------------------------
-        | Approve Request
-        |--------------------------------------------------------------------------
-        */
 
         $refundRequest->update([
 
@@ -500,21 +734,7 @@ class PaymentController extends Controller
 
         ]);
 
-
-        /*
-        |--------------------------------------------------------------------------
-        | Refresh
-        |--------------------------------------------------------------------------
-        */
-
         $refundRequest->refresh();
-
-
-        /*
-        |--------------------------------------------------------------------------
-        | Response
-        |--------------------------------------------------------------------------
-        */
 
         return response()->json([
 
@@ -564,38 +784,25 @@ class PaymentController extends Controller
 
                 'reviewed_at' =>
                     $refundRequest->reviewed_at,
-
             ],
 
         ]);
     }
 
+    /*
+    |--------------------------------------------------------------------------
+    | ADMIN RECEIVE ONLINE PAYMENT
+    |--------------------------------------------------------------------------
+    */
 
-    /**
-     * =====================================================
-     * ADMIN: CONFIRM ONLINE PAYMENT
-     * =====================================================
-     *
-     * PATCH /api/admin/payments/{id}/confirm
-     * POST  /api/admin/payments/{id}/confirm
-     */
     public function confirm(
         Request $request,
         $id
     ) {
-
-        /*
-        |--------------------------------------------------------------------------
-        | Find Order
-        |--------------------------------------------------------------------------
-        */
-
         $order =
             Order::find($id);
 
-
         if (!$order) {
-
             return response()->json([
 
                 'success' => false,
@@ -606,107 +813,146 @@ class PaymentController extends Controller
             ], 404);
         }
 
-
         /*
-        |--------------------------------------------------------------------------
-        | Already Paid
-        |--------------------------------------------------------------------------
-        */
+         * Cancelled order cannot be received.
+         */
+        $orderStatus = strtolower(
+            trim(
+                (string) (
+                    $order->order_status
+                    ?? ''
+                )
+            )
+        );
+
+        if (in_array($orderStatus, [
+            'cancelled',
+            'canceled',
+        ], true)) {
+            return response()->json([
+
+                'success' => false,
+
+                'message' =>
+                    'Cancelled order payment cannot be received.',
+
+            ], 422);
+        }
 
         if (
             $order->payment_status ===
-            'paid'
+            'refunded'
         ) {
-
             return response()->json([
 
                 'success' => false,
 
                 'message' =>
-                    'Payment has already been confirmed.',
+                    'A refunded payment cannot be received again.',
 
             ], 422);
         }
 
-
-        /*
-        |--------------------------------------------------------------------------
-        | Decode Notes
-        |--------------------------------------------------------------------------
-        */
-
-        $notes = [];
-
-        if (!empty($order->notes)) {
-
-            $decoded =
-                json_decode(
-                    $order->notes,
-                    true
-                );
-
-            if (is_array($decoded)) {
-
-                $notes =
-                    $decoded;
-            }
-        }
-
-
-        /*
-        |--------------------------------------------------------------------------
-        | Payment Method
-        |--------------------------------------------------------------------------
-        */
+        $paymentType =
+            $this->getPaymentType($order);
 
         $paymentMethod =
-            $notes['payment_method']
-            ?? $order->payment_method
-            ?? 'unknown';
+            $this->getPaymentMethod($order);
 
+        $paymentTypeLabel =
+            $this->getPaymentTypeLabel($order);
 
         /*
-        |--------------------------------------------------------------------------
-        | Only Online Payment
-        |--------------------------------------------------------------------------
-        */
-
-        if (
-            $paymentMethod !==
-            'online'
-        ) {
-
+         * COD is received by technician.
+         */
+        if ($paymentType === 'cod') {
             return response()->json([
 
                 'success' => false,
 
                 'message' =>
-                    'Only online payments can be confirmed from the payment module.',
+                    'Cash on Delivery payment must be received by the technician.',
 
             ], 422);
         }
 
+        /*
+         * Only online payment can be confirmed here.
+         */
+        if ($paymentType !== 'online') {
+            return response()->json([
+
+                'success' => false,
+
+                'message' =>
+                    'Only online payment can be received by admin.',
+
+            ], 422);
+        }
 
         /*
-        |--------------------------------------------------------------------------
-        | Confirm Payment
-        |--------------------------------------------------------------------------
-        */
+         * Already received.
+         */
+        if ($this->isAdminReceived($order)) {
+            return response()->json([
+
+                'success' => false,
+
+                'message' =>
+                    'Payment has already been received by admin.',
+
+            ], 422);
+        }
+
+        $notes =
+            $this->getNotes($order);
+
+        /*
+         * Mark admin received.
+         */
+        $notes['admin_received'] =
+            true;
+
+        $notes['admin_received_at'] =
+            now()->toDateTimeString();
+
+        /*
+         * Keep original plain text note.
+         */
+        if (
+            !isset(
+                $notes['payment_note']
+            )
+            && !empty($order->notes)
+        ) {
+            $notes['payment_note'] =
+                $order->notes;
+        }
 
         $order->update([
 
+            /*
+             * Internal database payment status.
+             */
             'payment_status' =>
                 'paid',
 
+            'notes' =>
+                json_encode(
+                    $notes,
+                    JSON_UNESCAPED_UNICODE
+                ),
+
         ]);
 
+        $order->refresh();
 
         return response()->json([
 
             'success' => true,
 
             'message' =>
-                'Payment confirmed successfully.',
+                'Online payment received successfully.',
 
             'payment' => [
 
@@ -720,11 +966,25 @@ class PaymentController extends Controller
                     $order->order_number
                     ?? 'ORD-' . $order->id,
 
+                'payment_type' =>
+                    $paymentType,
+
+                'payment_type_label' =>
+                    $paymentTypeLabel,
+
                 'payment_method' =>
                     $paymentMethod,
 
                 'payment_status' =>
-                    $order->payment_status,
+                    'received',
+
+                'admin_received' =>
+                    true,
+
+                'technician_received' =>
+                    $this->isTechnicianReceived(
+                        $order
+                    ),
 
                 'amount' =>
                     (float) (
@@ -732,49 +992,33 @@ class PaymentController extends Controller
                         ?? 0
                     ),
 
+                'received_amount' =>
+                    (float) (
+                        $order->total_amount
+                        ?? 0
+                    ),
             ],
 
         ]);
     }
 
+    /*
+    |--------------------------------------------------------------------------
+    | COMPLETE REFUND
+    |--------------------------------------------------------------------------
+    */
 
-    /**
-     * =====================================================
-     * ADMIN: COMPLETE REFUND
-     * =====================================================
-     *
-     * PATCH /api/admin/payments/{id}/refund
-     * POST  /api/admin/payments/{id}/refund
-     *
-     * IMPORTANT:
-     *
-     * এখানে $id = refund_requests.id
-     *
-     * এই endpoint শুধু APPROVED refund কে
-     * COMPLETED করবে।
-     *
-     * তারপর order.payment_status = refunded হবে।
-     */
     public function refund(
         Request $request,
         $id
     ) {
-
-        /*
-        |--------------------------------------------------------------------------
-        | Find Refund Request
-        |--------------------------------------------------------------------------
-        */
-
         $refundRequest =
             RefundRequest::with([
                 'order',
                 'customer',
             ])->find($id);
 
-
         if (!$refundRequest) {
-
             return response()->json([
 
                 'success' => false,
@@ -785,18 +1029,7 @@ class PaymentController extends Controller
             ], 404);
         }
 
-
-        /*
-        |--------------------------------------------------------------------------
-        | Already Completed
-        |--------------------------------------------------------------------------
-        */
-
-        if (
-            $refundRequest->status ===
-            'completed'
-        ) {
-
+        if ($refundRequest->status === 'completed') {
             return response()->json([
 
                 'success' => false,
@@ -807,18 +1040,7 @@ class PaymentController extends Controller
             ], 422);
         }
 
-
-        /*
-        |--------------------------------------------------------------------------
-        | Must Be Approved First
-        |--------------------------------------------------------------------------
-        */
-
-        if (
-            $refundRequest->status !==
-            'approved'
-        ) {
-
+        if ($refundRequest->status !== 'approved') {
             return response()->json([
 
                 'success' => false,
@@ -829,19 +1051,10 @@ class PaymentController extends Controller
             ], 422);
         }
 
-
-        /*
-        |--------------------------------------------------------------------------
-        | Get Order
-        |--------------------------------------------------------------------------
-        */
-
         $order =
             $refundRequest->order;
 
-
         if (!$order) {
-
             return response()->json([
 
                 'success' => false,
@@ -852,115 +1065,138 @@ class PaymentController extends Controller
             ], 404);
         }
 
-
         /*
-        |--------------------------------------------------------------------------
-        | Order Must Be Paid
-        |--------------------------------------------------------------------------
-        */
+         * Cancelled order cannot be completed
+         * through this refund flow.
+         */
+        $orderStatus = strtolower(
+            trim(
+                (string) (
+                    $order->order_status
+                    ?? ''
+                )
+            )
+        );
 
-        if (
-            $order->payment_status !==
-            'paid'
-        ) {
-
+        if (in_array($orderStatus, [
+            'cancelled',
+            'canceled',
+        ], true)) {
             return response()->json([
 
                 'success' => false,
 
                 'message' =>
-                    'This order payment is not currently marked as paid.',
+                    'Cancelled orders cannot be processed for payment refund.',
 
             ], 422);
         }
 
+        /*
+         * Only online payment.
+         */
+        if (
+            $this->getPaymentType($order)
+            !== 'online'
+        ) {
+            return response()->json([
+
+                'success' => false,
+
+                'message' =>
+                    'Only online payments can be refunded.',
+
+            ], 422);
+        }
 
         /*
-        |--------------------------------------------------------------------------
-        | Admin Note
-        |--------------------------------------------------------------------------
-        */
+         * Admin must have received payment.
+         */
+        if (!$this->isAdminReceived($order)) {
+            return response()->json([
+
+                'success' => false,
+
+                'message' =>
+                    'Payment must be received by admin before refund.',
+
+            ], 422);
+        }
+
+        $paymentStatus = strtolower(
+            trim(
+                (string) (
+                    $order->payment_status
+                    ?? 'pending'
+                )
+            )
+        );
+
+        if (!in_array(
+            $paymentStatus,
+            ['paid', 'received'],
+            true
+        )) {
+            return response()->json([
+
+                'success' => false,
+
+                'message' =>
+                    'This order payment is not currently marked as received.',
+
+            ], 422);
+        }
 
         $validated =
             $request->validate([
 
                 'admin_note' => [
-
                     'nullable',
-
                     'string',
-
                     'max:2000',
-
                 ],
 
             ]);
 
+        DB::transaction(
+            function () use (
+                $refundRequest,
+                $order,
+                $validated
+            ) {
 
-        /*
-        |--------------------------------------------------------------------------
-        | Complete Refund Transaction
-        |--------------------------------------------------------------------------
-        */
+                /*
+                 * Complete refund request.
+                 */
+                $refundRequest->update([
 
-        DB::transaction(function () use (
-            $refundRequest,
-            $order,
-            $validated
-        ) {
+                    'status' =>
+                        'completed',
 
-            /*
-            |--------------------------------------------------------------------------
-            | Refund Request Completed
-            |--------------------------------------------------------------------------
-            */
+                    'admin_note' =>
+                        $validated['admin_note']
+                        ?? $refundRequest->admin_note,
 
-            $refundRequest->update([
+                    'reviewed_at' =>
+                        now(),
 
-                'status' =>
-                    'completed',
+                ]);
 
-                'admin_note' =>
-                    $validated['admin_note']
-                    ?? $refundRequest->admin_note,
+                /*
+                 * Payment module will show refunded.
+                 */
+                $order->update([
 
-                'reviewed_at' =>
-                    now(),
+                    'payment_status' =>
+                        'refunded',
 
-            ]);
-
-
-            /*
-            |--------------------------------------------------------------------------
-            | Order Payment Refunded
-            |--------------------------------------------------------------------------
-            */
-
-            $order->update([
-
-                'payment_status' =>
-                    'refunded',
-
-            ]);
-        });
-
-
-        /*
-        |--------------------------------------------------------------------------
-        | Refresh
-        |--------------------------------------------------------------------------
-        */
+                ]);
+            }
+        );
 
         $refundRequest->refresh();
 
         $order->refresh();
-
-
-        /*
-        |--------------------------------------------------------------------------
-        | Response
-        |--------------------------------------------------------------------------
-        */
 
         return response()->json([
 
@@ -1010,7 +1246,6 @@ class PaymentController extends Controller
 
                 'reviewed_at' =>
                     $refundRequest->reviewed_at,
-
             ],
 
             'order' => [

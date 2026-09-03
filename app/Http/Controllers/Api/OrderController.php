@@ -5,7 +5,6 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Order;
 use App\Models\Product;
-
 use App\Models\OrderItem;
 use App\Models\RefundRequest;
 use App\Models\Technician;
@@ -31,8 +30,15 @@ class OrderController extends Controller
             'refundRequest',
             'technician',
         ])
-            ->where('customer_id', $request->user()->id)
-            ->where('order_status', '!=', 'cancelled')
+            ->where(
+                'customer_id',
+                $request->user()->id
+            )
+            ->where(
+                'order_status',
+                '!=',
+                'cancelled'
+            )
             ->latest()
             ->get();
 
@@ -42,331 +48,273 @@ class OrderController extends Controller
         ]);
     }
 
+    /*
+    |--------------------------------------------------------------------------
+    | STORE ORDER
+    |--------------------------------------------------------------------------
+    */
+
     /**
      * Store a newly created order.
      */
     public function store(Request $request)
-{
-    $validated = $request->validate([
+    {
+        $validated = $request->validate([
 
-        /*
-        |--------------------------------------------------------------------------
-        | Items
-        |--------------------------------------------------------------------------
-        */
+            'items' => [
+                'required',
+                'array',
+                'min:1',
+            ],
 
-        'items' => [
-            'required',
-            'array',
-            'min:1',
-        ],
+            'items.*.product_id' => [
+                'required',
+                'integer',
+                'exists:products,id',
+            ],
 
-        'items.*.product_id' => [
-            'required',
-            'integer',
-            'exists:products,id',
-        ],
+            'items.*.quantity' => [
+                'required',
+                'integer',
+                'min:1',
+            ],
 
-        'items.*.quantity' => [
-            'required',
-            'integer',
-            'min:1',
-        ],
+            'items.*.unit_price' => [
+                'required',
+                'numeric',
+                'min:0',
+            ],
 
-        'items.*.unit_price' => [
-            'required',
-            'numeric',
-            'min:0',
-        ],
+            'items.*.subtotal' => [
+                'required',
+                'numeric',
+                'min:0',
+            ],
 
-        'items.*.subtotal' => [
-            'required',
-            'numeric',
-            'min:0',
-        ],
+            'total_amount' => [
+                'required',
+                'numeric',
+                'min:0',
+            ],
 
-        /*
-        |--------------------------------------------------------------------------
-        | Order Total
-        |--------------------------------------------------------------------------
-        */
+            'payment_method' => [
+                'required',
+                'in:cod,online',
+            ],
 
-        'total_amount' => [
-            'required',
-            'numeric',
-            'min:0',
-        ],
+            'payment_status' => [
+                'required',
+                'in:pending,paid,failed,refunded',
+            ],
 
-        /*
-        |--------------------------------------------------------------------------
-        | Payment
-        |--------------------------------------------------------------------------
-        */
+            'phone' => [
+                'required',
+                'string',
+                'min:10',
+            ],
 
-        'payment_method' => [
-            'required',
-            'in:cod,online',
-        ],
+            'address' => [
+                'required',
+                'string',
+            ],
 
-        'payment_status' => [
-            'required',
-            'in:pending,paid,failed,refunded',
-        ],
+            'delivery_location' => [
+                'nullable',
+                'string',
+            ],
 
-        /*
-        |--------------------------------------------------------------------------
-        | Delivery
-        |--------------------------------------------------------------------------
-        */
+            'notes' => [
+                'nullable',
+                'string',
+            ],
+        ]);
 
-        'phone' => [
-            'required',
-            'string',
-            'min:10',
-        ],
+        try {
 
-        'address' => [
-            'required',
-            'string',
-        ],
-
-        'delivery_location' => [
-            'nullable',
-            'string',
-        ],
-
-        /*
-        |--------------------------------------------------------------------------
-        | Notes
-        |--------------------------------------------------------------------------
-        */
-
-        'notes' => [
-            'nullable',
-            'string',
-        ],
-    ]);
-
-    try {
-
-        $order = DB::transaction(function () use (
-            $validated,
-            $request
-        ) {
-
-            /*
-            |--------------------------------------------------------------------------
-            | Generate Unique Order Number
-            |--------------------------------------------------------------------------
-            */
-
-            do {
-
-                $orderNumber =
-                    'MOLLA-' .
-                    strtoupper(Str::random(8));
-
-            } while (
-                Order::where(
-                    'order_number',
-                    $orderNumber
-                )->exists()
-            );
-
-            /*
-            |--------------------------------------------------------------------------
-            | Store Delivery / Payment Information
-            |--------------------------------------------------------------------------
-            */
-
-            $notes = [
-                'payment_method' =>
-                    $validated['payment_method'],
-
-                'customer_notes' =>
-                    $validated['notes'] ?? null,
-
-                'phone' =>
-                    $validated['phone'],
-
-                'address' =>
-                    $validated['address'],
-
-                'delivery_location' =>
-                    $validated['delivery_location'] ?? null,
-            ];
-
-            /*
-            |--------------------------------------------------------------------------
-            | Create Order
-            |--------------------------------------------------------------------------
-            */
-
-            $order = Order::create([
-
-                'order_number' =>
-                    $orderNumber,
-
-                'customer_id' =>
-                    $request->user()->id,
-
-                'total_amount' =>
-                    $validated['total_amount'],
-
-                'order_status' =>
-                    'pending',
-
-                'payment_status' =>
-                    $validated['payment_status'],
-
-                'notes' =>
-                    json_encode(
-                        $notes,
-                        JSON_UNESCAPED_UNICODE
-                    ),
-            ]);
-
-            /*
-            |--------------------------------------------------------------------------
-            | Create Order Items + Deduct Product Stock
-            |--------------------------------------------------------------------------
-            */
-
-            foreach ($validated['items'] as $item) {
+            $order = DB::transaction(function () use (
+                $validated,
+                $request
+            ) {
 
                 /*
                 |--------------------------------------------------------------------------
-                | Get Product With Row Lock
+                | Generate Unique Order Number
                 |--------------------------------------------------------------------------
                 */
 
-                $product = Product::where(
-                    'id',
-                    $item['product_id']
-                )
-                    ->lockForUpdate()
-                    ->first();
+                do {
+
+                    $orderNumber =
+                        'MOLLA-' .
+                        strtoupper(
+                            Str::random(8)
+                        );
+
+                } while (
+                    Order::where(
+                        'order_number',
+                        $orderNumber
+                    )->exists()
+                );
 
                 /*
                 |--------------------------------------------------------------------------
-                | Product Not Found
+                | Store Delivery / Payment Information
                 |--------------------------------------------------------------------------
                 */
 
-                if (!$product) {
+                $notes = [
 
-                    throw new \Exception(
-                        "Product #{$item['product_id']} not found."
-                    );
-                }
+                    'payment_method' =>
+                        $validated['payment_method'],
+
+                    'customer_notes' =>
+                        $validated['notes'] ?? null,
+
+                    'phone' =>
+                        $validated['phone'],
+
+                    'address' =>
+                        $validated['address'],
+
+                    'delivery_location' =>
+                        $validated['delivery_location']
+                        ?? null,
+                ];
 
                 /*
                 |--------------------------------------------------------------------------
-                | Check Available Stock
+                | Create Order
                 |--------------------------------------------------------------------------
                 */
 
-                if (
-                    $product->stock <
-                    $item['quantity']
-                ) {
+                $order = Order::create([
 
-                    throw new \Exception(
-                        "Insufficient stock for {$product->name}. " .
-                        "Available: {$product->stock}, " .
-                        "Requested: {$item['quantity']}."
-                    );
-                }
+                    'order_number' =>
+                        $orderNumber,
 
-                /*
-                |--------------------------------------------------------------------------
-                | Create Order Item
-                |--------------------------------------------------------------------------
-                */
+                    'customer_id' =>
+                        $request->user()->id,
 
-                OrderItem::create([
+                    'total_amount' =>
+                        $validated['total_amount'],
 
-                    'order_id' =>
-                        $order->id,
+                    'order_status' =>
+                        'pending',
 
-                    'product_id' =>
-                        $product->id,
+                    'payment_status' =>
+                        $validated['payment_status'],
 
-                    'quantity' =>
-                        $item['quantity'],
-
-                    'unit_price' =>
-                        $item['unit_price'],
-
-                    'subtotal' =>
-                        $item['subtotal'],
+                    'notes' =>
+                        json_encode(
+                            $notes,
+                            JSON_UNESCAPED_UNICODE
+                        ),
                 ]);
 
                 /*
                 |--------------------------------------------------------------------------
-                | Deduct Product Stock
+                | Create Order Items + Deduct Stock
                 |--------------------------------------------------------------------------
                 */
 
-                $product->decrement(
-                    'stock',
-                    $item['quantity']
-                );
-            }
+                foreach (
+                    $validated['items']
+                    as $item
+                ) {
 
-            /*
-            |--------------------------------------------------------------------------
-            | Return Order With Relationships
-            |--------------------------------------------------------------------------
-            */
+                    $product = Product::where(
+                        'id',
+                        $item['product_id']
+                    )
+                        ->lockForUpdate()
+                        ->first();
 
-            return $order->load([
-                'customer',
-                'items.product',
-                'refundRequest',
-                'technician',
-            ]);
-        });
+                    if (!$product) {
 
-        /*
-        |--------------------------------------------------------------------------
-        | Success Response
-        |--------------------------------------------------------------------------
-        */
+                        throw new \Exception(
+                            "Product #{$item['product_id']} not found."
+                        );
+                    }
 
-        return response()->json([
+                    if (
+                        $product->stock <
+                        $item['quantity']
+                    ) {
 
-            'success' => true,
+                        throw new \Exception(
+                            "Insufficient stock for {$product->name}. " .
+                            "Available: {$product->stock}, " .
+                            "Requested: {$item['quantity']}."
+                        );
+                    }
 
-            'message' =>
-                'Order created successfully.',
+                    OrderItem::create([
 
-            'order' =>
-                $order,
+                        'order_id' =>
+                            $order->id,
 
-        ], 201);
+                        'product_id' =>
+                            $product->id,
 
-    } catch (\Throwable $e) {
+                        'quantity' =>
+                            $item['quantity'],
 
-        /*
-        |--------------------------------------------------------------------------
-        | Error Response
-        |--------------------------------------------------------------------------
-        */
+                        'unit_price' =>
+                            $item['unit_price'],
 
-        return response()->json([
+                        'subtotal' =>
+                            $item['subtotal'],
+                    ]);
 
-            'success' => false,
+                    $product->decrement(
+                        'stock',
+                        $item['quantity']
+                    );
+                }
 
-            'message' =>
-                'Failed to create order.',
+                return $order->load([
+                    'customer',
+                    'items.product',
+                    'refundRequest',
+                    'technician',
+                ]);
+            });
 
-            'error' =>
-                $e->getMessage(),
+            return response()->json([
 
-        ], 500);
+                'success' => true,
+
+                'message' =>
+                    'Order created successfully.',
+
+                'order' =>
+                    $order,
+
+            ], 201);
+
+        } catch (\Throwable $e) {
+
+            return response()->json([
+
+                'success' => false,
+
+                'message' =>
+                    'Failed to create order.',
+
+                'error' =>
+                    $e->getMessage(),
+
+            ], 500);
+        }
     }
-}
+
+    /*
+    |--------------------------------------------------------------------------
+    | CUSTOMER SINGLE ORDER
+    |--------------------------------------------------------------------------
+    */
+
     /**
      * Display specific customer order.
      */
@@ -399,7 +347,27 @@ class OrderController extends Controller
     */
 
     /**
-     * Admin: Display all active orders.
+     * Admin: Display orders according to payment rules.
+     *
+     * Rules:
+     *
+     * COD
+     *     -> Show directly.
+     *
+     * Online + Admin Received
+     *     -> Show.
+     *
+     * Online + Refunded
+     *     -> Show as refunded.
+     *
+     * Online + Pending
+     *     -> Do NOT show.
+     *
+     * Online + Failed
+     *     -> Do NOT show.
+     *
+     * Cancelled
+     *     -> Show as cancelled.
      */
     public function adminIndex(Request $request)
     {
@@ -413,20 +381,31 @@ class OrderController extends Controller
             'refundRequest',
             'technician',
         ])
-            ->where(
-                'order_status',
-                '!=',
-                'cancelled'
-            )
             ->latest()
             ->get()
+            ->filter(function ($order) {
+
+                return $this->shouldShowInAdminOrders(
+                    $order
+                );
+
+            })
             ->map(function ($order) {
-                return $this->formatAdminOrder($order);
-            });
+
+                return $this->formatAdminOrder(
+                    $order
+                );
+
+            })
+            ->values();
 
         return response()->json([
+
             'success' => true,
-            'orders' => $orders,
+
+            'orders' =>
+                $orders,
+
         ]);
     }
 
@@ -446,11 +425,18 @@ class OrderController extends Controller
             'items.product',
             'refundRequest',
             'technician',
-        ])->findOrFail($id);
+        ])
+            ->findOrFail($id);
 
         return response()->json([
+
             'success' => true,
-            'order' => $this->formatAdminOrder($order),
+
+            'order' =>
+                $this->formatAdminOrder(
+                    $order
+                ),
+
         ]);
     }
 
@@ -472,42 +458,46 @@ class OrderController extends Controller
         }
 
         $validated = $request->validate([
+
             'technician_id' => [
                 'required',
                 'integer',
                 'exists:technicians,id',
             ],
+
         ]);
 
-        $order = Order::findOrFail($id);
+        $order =
+            Order::findOrFail($id);
 
-        $technician = Technician::find(
-            $validated['technician_id']
-        );
+        $technician =
+            Technician::find(
+                $validated['technician_id']
+            );
 
         if (
             !$technician ||
             $technician->status !== 'active'
         ) {
+
             return response()->json([
+
                 'success' => false,
+
                 'message' =>
                     'Selected technician is not active.',
+
             ], 422);
         }
 
-        /*
-        |--------------------------------------------------------------------------
-        | Assign Technician
-        |--------------------------------------------------------------------------
-        */
-
         $order->update([
+
             'technician_id' =>
                 $technician->id,
 
             'order_status' =>
                 'assigned',
+
         ]);
 
         return response()->json([
@@ -541,7 +531,9 @@ class OrderController extends Controller
         Request $request
     ) {
         $technician =
-            $this->getLoggedInTechnician($request);
+            $this->getLoggedInTechnician(
+                $request
+            );
 
         if (!$technician) {
 
@@ -594,13 +586,8 @@ class OrderController extends Controller
                 return $this->formatTechnicianOrder(
                     $order
                 );
-            });
 
-        /*
-        |--------------------------------------------------------------------------
-        | Statistics
-        |--------------------------------------------------------------------------
-        */
+            });
 
         $total =
             $orders->count();
@@ -634,6 +621,7 @@ class OrderController extends Controller
             'success' => true,
 
             'technician' => [
+
                 'id' =>
                     $technician->id,
 
@@ -688,7 +676,9 @@ class OrderController extends Controller
         string $id
     ) {
         $technician =
-            $this->getLoggedInTechnician($request);
+            $this->getLoggedInTechnician(
+                $request
+            );
 
         if (!$technician) {
 
@@ -749,23 +739,15 @@ class OrderController extends Controller
 
     /**
      * Technician: Update order status.
-     *
-     * Workflow:
-     *
-     * assigned
-     *     ↓
-     * started
-     *     ↓
-     * processing
-     *     ↓
-     * completed
      */
     public function technicianUpdateStatus(
         Request $request,
         string $id
     ) {
         $technician =
-            $this->getLoggedInTechnician($request);
+            $this->getLoggedInTechnician(
+                $request
+            );
 
         if (!$technician) {
 
@@ -831,12 +813,6 @@ class OrderController extends Controller
                 3,
         ];
 
-        /*
-        |--------------------------------------------------------------------------
-        | Completed Cannot Go Back
-        |--------------------------------------------------------------------------
-        */
-
         if (
             $currentStatus === 'completed' &&
             $newStatus !== 'completed'
@@ -857,12 +833,6 @@ class OrderController extends Controller
 
             ], 422);
         }
-
-        /*
-        |--------------------------------------------------------------------------
-        | Prevent Backward Workflow
-        |--------------------------------------------------------------------------
-        */
 
         if (
             isset($workflow[$currentStatus]) &&
@@ -888,15 +858,11 @@ class OrderController extends Controller
             ], 422);
         }
 
-        /*
-        |--------------------------------------------------------------------------
-        | Update Status
-        |--------------------------------------------------------------------------
-        */
-
         $order->update([
+
             'order_status' =>
                 $newStatus,
+
         ]);
 
         $order->load([
@@ -936,7 +902,9 @@ class OrderController extends Controller
         string $id
     ) {
         $technician =
-            $this->getLoggedInTechnician($request);
+            $this->getLoggedInTechnician(
+                $request
+            );
 
         if (!$technician) {
 
@@ -969,13 +937,9 @@ class OrderController extends Controller
             $technician->id
         )->findOrFail($id);
 
-        /*
-        |--------------------------------------------------------------------------
-        | Already Received
-        |--------------------------------------------------------------------------
-        */
-
-        if ($order->technician_received) {
+        if (
+            $order->technician_received
+        ) {
 
             return response()->json([
 
@@ -994,12 +958,6 @@ class OrderController extends Controller
 
             ], 422);
         }
-
-        /*
-        |--------------------------------------------------------------------------
-        | Mark Received
-        |--------------------------------------------------------------------------
-        */
 
         $order->update([
 
@@ -1045,6 +1003,12 @@ class OrderController extends Controller
 
     /**
      * Admin: Confirm online payment.
+     *
+     * NOTE:
+     * PaymentController-এর confirm() বর্তমানে
+     * admin_received flag set করে।
+     *
+     * এই method compatibility-এর জন্য রাখা হয়েছে।
      */
     public function confirmPayment(
         Request $request,
@@ -1081,7 +1045,7 @@ class OrderController extends Controller
         }
 
         if (
-            $order->payment_status === 'paid'
+            $order->payment_status === 'refunded'
         ) {
 
             return response()->json([
@@ -1089,32 +1053,68 @@ class OrderController extends Controller
                 'success' => false,
 
                 'message' =>
-                    'Payment has already been confirmed.',
+                    'A refunded payment cannot be confirmed again.',
 
             ], 422);
         }
+
+        if (
+            $this->isAdminReceived($order)
+        ) {
+
+            return response()->json([
+
+                'success' => false,
+
+                'message' =>
+                    'Payment has already been received.',
+
+            ], 422);
+        }
+
+        /*
+        |--------------------------------------------------------------------------
+        | Mark Admin Received
+        |--------------------------------------------------------------------------
+        */
+
+        $notes['admin_received'] =
+            true;
+
+        $notes['admin_received_at'] =
+            now()->toDateTimeString();
 
         $order->update([
 
             'payment_status' =>
                 'paid',
 
+            'notes' =>
+                json_encode(
+                    $notes,
+                    JSON_UNESCAPED_UNICODE
+                ),
+
         ]);
+
+        $order->refresh();
 
         return response()->json([
 
             'success' => true,
 
             'message' =>
-                'Payment confirmed successfully.',
+                'Online payment received successfully.',
 
             'order' =>
-                $order->load([
-                    'customer',
-                    'items.product',
-                    'refundRequest',
-                    'technician',
-                ]),
+                $this->formatAdminOrder(
+                    $order->load([
+                        'customer',
+                        'items.product',
+                        'refundRequest',
+                        'technician',
+                    ])
+                ),
 
         ]);
     }
@@ -1127,9 +1127,6 @@ class OrderController extends Controller
 
     /**
      * Customer can only update customer notes.
-     *
-     * Important:
-     * Customer cannot manually change order/payment status.
      */
     public function update(
         Request $request,
@@ -1148,12 +1145,6 @@ class OrderController extends Controller
             ],
 
         ]);
-
-        /*
-        |--------------------------------------------------------------------------
-        | Preserve Existing Notes JSON
-        |--------------------------------------------------------------------------
-        */
 
         $notes =
             $this->decodeNotes(
@@ -1191,6 +1182,12 @@ class OrderController extends Controller
         ]);
     }
 
+    /*
+    |--------------------------------------------------------------------------
+    | DELETE CUSTOMER ORDER
+    |--------------------------------------------------------------------------
+    */
+
     /**
      * Delete customer order.
      */
@@ -1203,19 +1200,14 @@ class OrderController extends Controller
             $request->user()->id
         )->findOrFail($id);
 
-        /*
-        |--------------------------------------------------------------------------
-        | Prevent deleting active order
-        |--------------------------------------------------------------------------
-        */
-
         if (
             !in_array(
                 $order->order_status,
                 [
                     'pending',
                     'cancelled',
-                ]
+                ],
+                true
             )
         ) {
 
@@ -1249,17 +1241,6 @@ class OrderController extends Controller
 
     /**
      * Cancel COD order.
-     *
-     * Policy:
-     *
-     * 0 - 30 minutes
-     *     0% fine
-     *
-     * 30 minutes - 3 hours
-     *     10% fine
-     *
-     * After 3 hours
-     *     Not allowed
      */
     public function cancel(
         Request $request,
@@ -1279,12 +1260,6 @@ class OrderController extends Controller
             $notes['payment_method']
             ?? null;
 
-        /*
-        |--------------------------------------------------------------------------
-        | Only COD
-        |--------------------------------------------------------------------------
-        */
-
         if (
             $paymentMethod !== 'cod'
         ) {
@@ -1298,12 +1273,6 @@ class OrderController extends Controller
 
             ], 422);
         }
-
-        /*
-        |--------------------------------------------------------------------------
-        | Already Cancelled
-        |--------------------------------------------------------------------------
-        */
 
         if (
             $order->order_status === 'cancelled'
@@ -1319,12 +1288,6 @@ class OrderController extends Controller
             ], 422);
         }
 
-        /*
-        |--------------------------------------------------------------------------
-        | Completed / Processing Orders
-        |--------------------------------------------------------------------------
-        */
-
         if (
             in_array(
                 $order->order_status,
@@ -1332,7 +1295,8 @@ class OrderController extends Controller
                     'processing',
                     'started',
                     'completed',
-                ]
+                ],
+                true
             )
         ) {
 
@@ -1346,21 +1310,9 @@ class OrderController extends Controller
             ], 422);
         }
 
-        /*
-        |--------------------------------------------------------------------------
-        | Calculate Elapsed Time
-        |--------------------------------------------------------------------------
-        */
-
         $elapsedSeconds =
             $order->created_at
                 ->diffInSeconds(now());
-
-        /*
-        |--------------------------------------------------------------------------
-        | More Than 3 Hours
-        |--------------------------------------------------------------------------
-        */
 
         if (
             $elapsedSeconds > 10800
@@ -1379,12 +1331,6 @@ class OrderController extends Controller
             ], 422);
         }
 
-        /*
-        |--------------------------------------------------------------------------
-        | Fine
-        |--------------------------------------------------------------------------
-        */
-
         $finePercent =
             $elapsedSeconds <= 1800
                 ? 0
@@ -1399,12 +1345,6 @@ class OrderController extends Controller
                 ($finePercent / 100),
                 2
             );
-
-        /*
-        |--------------------------------------------------------------------------
-        | Cancel
-        |--------------------------------------------------------------------------
-        */
 
         $order->update([
 
@@ -1447,17 +1387,6 @@ class OrderController extends Controller
 
     /**
      * Customer: Request online payment refund.
-     *
-     * Policy:
-     *
-     * 0 - 30 minutes
-     *     0% fine
-     *
-     * 30 minutes - 3 hours
-     *     10% fine
-     *
-     * After 3 hours
-     *     Not eligible
      */
     public function refund(
         Request $request,
@@ -1493,12 +1422,6 @@ class OrderController extends Controller
             $notes['payment_method']
             ?? null;
 
-        /*
-        |--------------------------------------------------------------------------
-        | Only Online
-        |--------------------------------------------------------------------------
-        */
-
         if (
             $paymentMethod !== 'online'
         ) {
@@ -1513,12 +1436,6 @@ class OrderController extends Controller
             ], 422);
         }
 
-        /*
-        |--------------------------------------------------------------------------
-        | Must Be Paid
-        |--------------------------------------------------------------------------
-        */
-
         if (
             $order->payment_status !== 'paid'
         ) {
@@ -1532,12 +1449,6 @@ class OrderController extends Controller
 
             ], 422);
         }
-
-        /*
-        |--------------------------------------------------------------------------
-        | Existing Refund
-        |--------------------------------------------------------------------------
-        */
 
         $existingRefund =
             RefundRequest::where(
@@ -1560,12 +1471,6 @@ class OrderController extends Controller
             ], 422);
         }
 
-        /*
-        |--------------------------------------------------------------------------
-        | Calculate Time
-        |--------------------------------------------------------------------------
-        */
-
         $elapsedSeconds =
             $order->created_at
                 ->diffInSeconds(now());
@@ -1586,12 +1491,6 @@ class OrderController extends Controller
 
             ], 422);
         }
-
-        /*
-        |--------------------------------------------------------------------------
-        | Calculate Refund
-        |--------------------------------------------------------------------------
-        */
 
         $originalAmount =
             (float) $order->total_amount;
@@ -1614,12 +1513,6 @@ class OrderController extends Controller
                 $fineAmount,
                 2
             );
-
-        /*
-        |--------------------------------------------------------------------------
-        | Create Refund Request
-        |--------------------------------------------------------------------------
-        */
 
         $refundRequest =
             RefundRequest::create([
@@ -1646,7 +1539,8 @@ class OrderController extends Controller
                     $validated['reason'],
 
                 'description' =>
-                    $validated['description'] ?? null,
+                    $validated['description']
+                    ?? null,
 
                 'status' =>
                     'pending',
@@ -1733,98 +1627,215 @@ class OrderController extends Controller
 
     /*
     |--------------------------------------------------------------------------
-    | HELPER METHODS
+    | ADMIN ORDER FILTER LOGIC
     |--------------------------------------------------------------------------
     */
 
     /**
-     * Check admin role.
+     * Decide whether an order should appear
+     * in Admin Orders table.
      */
-    private function isAdmin(
-        Request $request
+    private function shouldShowInAdminOrders(
+        Order $order
     ): bool {
-        return $request->user()
-            &&
-            $request->user()->role === 'admin';
-    }
 
-    /**
-     * Unauthorized response.
-     */
-    private function unauthorizedResponse()
-    {
-        return response()->json([
+        $paymentType =
+            $this->getPaymentType($order);
 
-            'success' => false,
-
-            'message' =>
-                'Unauthorized.',
-
-        ], 403);
-    }
-
-    /**
-     * Get logged-in technician.
-     */
-    private function getLoggedInTechnician(
-        Request $request
-    ) {
-        $user =
-            $request->user();
-
-        if (!$user) {
-            return null;
-        }
-
-        return Technician::where(
-            'email',
-            $user->email
-        )->first();
-    }
-
-    /**
-     * Decode notes JSON safely.
-     */
-    private function decodeNotes(
-        $notes
-    ): array {
-
-        if (
-            empty($notes)
-        ) {
-            return [];
-        }
-
-        /*
-        |--------------------------------------------------------------------------
-        | If already array
-        |--------------------------------------------------------------------------
-        */
-
-        if (is_array($notes)) {
-            return $notes;
-        }
-
-        /*
-        |--------------------------------------------------------------------------
-        | Decode JSON
-        |--------------------------------------------------------------------------
-        */
-
-        $decoded =
-            json_decode(
-                $notes,
-                true
+        $paymentStatus =
+            strtolower(
+                trim(
+                    (string) (
+                        $order->payment_status
+                        ?? 'pending'
+                    )
+                )
             );
 
-        return is_array($decoded)
-            ? $decoded
-            : [];
+        /*
+        |--------------------------------------------------------------------------
+        | Cancelled orders
+        |--------------------------------------------------------------------------
+        |
+        | Cancelled order must remain visible
+        | so admin can see "Cancelled".
+        |
+        */
+
+        if (
+            $order->order_status === 'cancelled'
+        ) {
+            return true;
+        }
+
+        /*
+        |--------------------------------------------------------------------------
+        | COD
+        |--------------------------------------------------------------------------
+        |
+        | COD orders directly appear in Admin Orders.
+        |
+        */
+
+        if (
+            $paymentType === 'cod'
+        ) {
+            return true;
+        }
+
+        /*
+        |--------------------------------------------------------------------------
+        | Online Refunded
+        |--------------------------------------------------------------------------
+        |
+        | Refunded online order remains in the
+        | same order row.
+        |
+        */
+
+        if (
+            $paymentType === 'online' &&
+            $paymentStatus === 'refunded'
+        ) {
+            return true;
+        }
+
+        /*
+        |--------------------------------------------------------------------------
+        | Online Received
+        |--------------------------------------------------------------------------
+        |
+        | Only admin-confirmed online payment
+        | appears in Admin Orders.
+        |
+        */
+
+        if (
+            $paymentType === 'online' &&
+            $this->isAdminReceived($order)
+        ) {
+            return true;
+        }
+
+        /*
+        |--------------------------------------------------------------------------
+        | Online Pending / Failed / Unknown
+        |--------------------------------------------------------------------------
+        |
+        | Do not show.
+        |
+        */
+
+        return false;
     }
 
-    /**
-     * Format admin order response.
-     */
+    /*
+    |--------------------------------------------------------------------------
+    | PAYMENT TYPE
+    |--------------------------------------------------------------------------
+    */
+
+    private function getPaymentType(
+        Order $order
+    ): string {
+
+        $notes =
+            $this->decodeNotes(
+                $order->notes
+            );
+
+        $method =
+            strtolower(
+                trim(
+                    (string) (
+                        $notes['payment_method']
+                        ??
+                        $notes['paymentMethod']
+                        ??
+                        $order->payment_method
+                        ??
+                        ''
+                    )
+                )
+            );
+
+        if (
+            in_array(
+                $method,
+                [
+                    'cod',
+                    'cash_on_delivery',
+                    'cash on delivery',
+                    'cash-on-delivery',
+                    'cashdelivery',
+                    'cash_delivery',
+                ],
+                true
+            )
+        ) {
+
+            return 'cod';
+        }
+
+        if (
+            in_array(
+                $method,
+                [
+                    'online',
+                    'online_payment',
+                    'online payment',
+                    'online-payment',
+                    'card',
+                    'bkash',
+                    'nagad',
+                    'sslcommerz',
+                    'stripe',
+                ],
+                true
+            )
+        ) {
+
+            return 'online';
+        }
+
+        return $method;
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | ADMIN RECEIVED CHECK
+    |--------------------------------------------------------------------------
+    */
+
+    private function isAdminReceived(
+        Order $order
+    ): bool {
+
+        $notes =
+            $this->decodeNotes(
+                $order->notes
+            );
+
+        $value =
+            $notes['admin_received']
+            ?? false;
+
+        return
+            $value === true
+            ||
+            $value === 1
+            ||
+            $value === '1'
+            ||
+            $value === 'true';
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | FORMAT ADMIN ORDER
+    |--------------------------------------------------------------------------
+    */
+
     private function formatAdminOrder(
         Order $order
     ): array {
@@ -1833,6 +1844,74 @@ class OrderController extends Controller
             $this->decodeNotes(
                 $order->notes
             );
+
+        $paymentType =
+            $this->getPaymentType(
+                $order
+            );
+
+        $paymentStatus =
+            strtolower(
+                trim(
+                    (string) (
+                        $order->payment_status
+                        ?? 'pending'
+                    )
+                )
+            );
+
+        /*
+        |--------------------------------------------------------------------------
+        | Display Payment Status
+        |--------------------------------------------------------------------------
+        |
+        | Online admin received
+        | -> received
+        |
+        | Refunded
+        | -> refunded
+        |
+        | COD technician received
+        | -> received
+        |
+        */
+
+        $displayPaymentStatus =
+            $this->getAdminPaymentStatus(
+                $order
+            );
+
+        /*
+        |--------------------------------------------------------------------------
+        | Display Order Status
+        |--------------------------------------------------------------------------
+        |
+        | Refund হলে Admin Orders-এর status
+        | "refunded" দেখাবে।
+        |
+        | Cancel হলে "cancelled" দেখাবে।
+        |
+        | অন্য ক্ষেত্রে actual order_status থাকবে।
+        |
+        */
+
+        $displayOrderStatus =
+            $order->order_status;
+
+        if (
+            $paymentStatus === 'refunded'
+        ) {
+
+            $displayOrderStatus =
+                'refunded';
+
+        } elseif (
+            $order->order_status === 'cancelled'
+        ) {
+
+            $displayOrderStatus =
+                'cancelled';
+        }
 
         return [
 
@@ -1930,29 +2009,51 @@ class OrderController extends Controller
             'total_amount' =>
                 $order->total_amount,
 
+            /*
+             * This is the display status for Admin Orders.
+             */
             'order_status' =>
+                $displayOrderStatus,
+
+            /*
+             * Actual database order status.
+             */
+            'actual_order_status' =>
                 $order->order_status,
 
+            /*
+             * Payment display status.
+             */
             'payment_status' =>
+                $displayPaymentStatus,
+
+            /*
+             * Actual database payment status.
+             */
+            'actual_payment_status' =>
                 $order->payment_status,
 
             'payment_method' =>
-                $notes['payment_method'] ?? null,
+                $paymentType,
 
-            'notes' =>
-                $notes['customer_notes'] ?? null,
+            'payment_type' =>
+                $paymentType,
 
-            /*
-            |--------------------------------------------------------------------------
-            | Technician Received
-            |--------------------------------------------------------------------------
-            */
+            'admin_received' =>
+                $this->isAdminReceived(
+                    $order
+                ),
 
             'technician_received' =>
-                $order->technician_received ?? false,
+                $order->technician_received
+                ?? false,
 
             'technician_received_at' =>
                 $order->technician_received_at,
+
+            'notes' =>
+                $notes['customer_notes']
+                ?? null,
 
             /*
             |--------------------------------------------------------------------------
@@ -1980,9 +2081,86 @@ class OrderController extends Controller
         ];
     }
 
-    /**
-     * Format technician order response.
-     */
+    /*
+    |--------------------------------------------------------------------------
+    | ADMIN PAYMENT STATUS
+    |--------------------------------------------------------------------------
+    */
+
+    private function getAdminPaymentStatus(
+        Order $order
+    ): string {
+
+        $paymentType =
+            $this->getPaymentType(
+                $order
+            );
+
+        $paymentStatus =
+            strtolower(
+                trim(
+                    (string) (
+                        $order->payment_status
+                        ?? 'pending'
+                    )
+                )
+            );
+
+        /*
+        |--------------------------------------------------------------------------
+        | Refunded
+        |--------------------------------------------------------------------------
+        */
+
+        if (
+            $paymentStatus === 'refunded'
+        ) {
+            return 'refunded';
+        }
+
+        /*
+        |--------------------------------------------------------------------------
+        | COD
+        |--------------------------------------------------------------------------
+        */
+
+        if (
+            $paymentType === 'cod'
+        ) {
+
+            return (
+                $order->technician_received
+                ? 'received'
+                : 'pending'
+            );
+        }
+
+        /*
+        |--------------------------------------------------------------------------
+        | Online
+        |--------------------------------------------------------------------------
+        */
+
+        if (
+            $paymentType === 'online'
+        ) {
+
+            return $this->isAdminReceived(
+                $order
+            )
+                ? 'received'
+                : 'pending';
+        }
+
+        return 'pending';
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | FORMAT TECHNICIAN ORDER
+    |--------------------------------------------------------------------------
+    */
+
     private function formatTechnicianOrder(
         Order $order,
         bool $includeRefund = false
@@ -2071,10 +2249,12 @@ class OrderController extends Controller
                 $order->payment_status,
 
             'payment_method' =>
-                $notes['payment_method'] ?? null,
+                $notes['payment_method']
+                ?? null,
 
             'notes' =>
-                $notes['customer_notes'] ?? null,
+                $notes['customer_notes']
+                ?? null,
 
             /*
             |--------------------------------------------------------------------------
@@ -2083,7 +2263,8 @@ class OrderController extends Controller
             */
 
             'technician_received' =>
-                $order->technician_received ?? false,
+                $order->technician_received
+                ?? false,
 
             'technician_received_at' =>
                 $order->technician_received_at,
@@ -2110,12 +2291,6 @@ class OrderController extends Controller
                 $order->items,
         ];
 
-        /*
-        |--------------------------------------------------------------------------
-        | Refund
-        |--------------------------------------------------------------------------
-        */
-
         if ($includeRefund) {
 
             $data['refund_request'] =
@@ -2123,12 +2298,95 @@ class OrderController extends Controller
         }
 
         return $data;
-
-
-        
     }
 
+    /*
+    |--------------------------------------------------------------------------
+    | ADMIN CHECK
+    |--------------------------------------------------------------------------
+    */
 
+    private function isAdmin(
+        Request $request
+    ): bool {
 
-    
+        return
+            $request->user()
+            &&
+            $request->user()->role === 'admin';
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | UNAUTHORIZED
+    |--------------------------------------------------------------------------
+    */
+
+    private function unauthorizedResponse()
+    {
+        return response()->json([
+
+            'success' => false,
+
+            'message' =>
+                'Unauthorized.',
+
+        ], 403);
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | LOGGED-IN TECHNICIAN
+    |--------------------------------------------------------------------------
+    */
+
+    private function getLoggedInTechnician(
+        Request $request
+    ) {
+
+        $user =
+            $request->user();
+
+        if (!$user) {
+            return null;
+        }
+
+        return Technician::where(
+            'email',
+            $user->email
+        )->first();
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | DECODE NOTES
+    |--------------------------------------------------------------------------
+    */
+
+    private function decodeNotes(
+        $notes
+    ): array {
+
+        if (
+            empty($notes)
+        ) {
+            return [];
+        }
+
+        if (
+            is_array($notes)
+        ) {
+            return $notes;
+        }
+
+        $decoded =
+            json_decode(
+                $notes,
+                true
+            );
+
+        return is_array($decoded)
+            ? $decoded
+            : [];
+    }
 }
