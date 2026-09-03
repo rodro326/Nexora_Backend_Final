@@ -10,9 +10,10 @@ use Illuminate\Support\Str;
 
 class ServiceBookingController extends Controller
 {
-    /**
-     * Customer: create service booking
-     */
+    // =========================================================
+    // CUSTOMER: CREATE SERVICE BOOKING
+    // =========================================================
+
     public function store(Request $request)
     {
         $validated = $request->validate([
@@ -57,9 +58,11 @@ class ServiceBookingController extends Controller
             ],
         ]);
 
-        // =====================================================
-        // CREATE UNIQUE BOOKING NUMBER
-        // =====================================================
+        /*
+        |--------------------------------------------------------------------------
+        | Create Booking Number
+        |--------------------------------------------------------------------------
+        */
 
         do {
             $bookingNumber =
@@ -75,9 +78,12 @@ class ServiceBookingController extends Controller
             )->exists()
         );
 
-        // =====================================================
-        // CREATE SERVICE BOOKING
-        // =====================================================
+
+        /*
+        |--------------------------------------------------------------------------
+        | Create Booking
+        |--------------------------------------------------------------------------
+        */
 
         $booking = ServiceBooking::create([
             'booking_number' =>
@@ -120,11 +126,9 @@ class ServiceBookingController extends Controller
                 null,
         ]);
 
-        // =====================================================
-        // RETURN CREATED BOOKING
-        // =====================================================
 
         return response()->json([
+
             'success' => true,
 
             'message' =>
@@ -135,16 +139,15 @@ class ServiceBookingController extends Controller
                     'customer',
                     'technician',
                 ]),
+
         ], 201);
     }
 
 
-    /**
-     * Customer: view own active service bookings
-     *
-     * Cancelled bookings are intentionally excluded
-     * from the customer booking list.
-     */
+    // =========================================================
+    // CUSTOMER: VIEW OWN SERVICE BOOKINGS
+    // =========================================================
+
     public function index(Request $request)
     {
         $bookings = ServiceBooking::with([
@@ -162,24 +165,27 @@ class ServiceBookingController extends Controller
             ->latest()
             ->get();
 
+
         return response()->json([
+
             'success' => true,
 
             'bookings' =>
                 $bookings,
+
         ]);
     }
 
 
-    /**
-     * Customer: view one own service booking
-     *
-     * Cancelled booking is not returned here either.
-     */
+    // =========================================================
+    // CUSTOMER: VIEW ONE SERVICE BOOKING
+    // =========================================================
+
     public function show(
         Request $request,
         string $id
     ) {
+
         $booking = ServiceBooking::with([
             'customer',
             'technician',
@@ -195,31 +201,26 @@ class ServiceBookingController extends Controller
             )
             ->findOrFail($id);
 
+
         return response()->json([
+
             'success' => true,
 
             'booking' =>
                 $booking,
+
         ]);
     }
 
 
-    /**
-     * Customer: cancel own service booking
-     *
-     * Customer can cancel only:
-     *
-     * 1. Their own booking
-     * 2. While booking status is pending
-     * 3. Within 30 minutes of creation
-     */
+    // =========================================================
+    // CUSTOMER: CANCEL SERVICE BOOKING
+    // =========================================================
+
     public function cancel(
         Request $request,
         string $id
     ) {
-        // =====================================================
-        // FIND CUSTOMER'S OWN BOOKING
-        // =====================================================
 
         $booking = ServiceBooking::where(
             'customer_id',
@@ -227,14 +228,19 @@ class ServiceBookingController extends Controller
         )->findOrFail($id);
 
 
-        // =====================================================
-        // ALREADY CANCELLED
-        // =====================================================
+        /*
+        |--------------------------------------------------------------------------
+        | Already Cancelled
+        |--------------------------------------------------------------------------
+        */
 
         if (
-            $booking->booking_status === 'cancelled'
+            $booking->booking_status ===
+            'cancelled'
         ) {
+
             return response()->json([
+
                 'success' => false,
 
                 'message' =>
@@ -242,18 +248,24 @@ class ServiceBookingController extends Controller
 
                 'eligible' =>
                     false,
+
             ], 422);
         }
 
 
-        // =====================================================
-        // ONLY PENDING CAN BE CANCELLED
-        // =====================================================
+        /*
+        |--------------------------------------------------------------------------
+        | Only Pending Booking Can Be Cancelled
+        |--------------------------------------------------------------------------
+        */
 
         if (
-            $booking->booking_status !== 'pending'
+            $booking->booking_status !==
+            'pending'
         ) {
+
             return response()->json([
+
                 'success' => false,
 
                 'message' =>
@@ -262,26 +274,28 @@ class ServiceBookingController extends Controller
 
                 'eligible' =>
                     false,
+
             ], 422);
         }
 
 
-        // =====================================================
-        // CHECK CREATED TIME
-        // =====================================================
+        /*
+        |--------------------------------------------------------------------------
+        | Check Cancellation Time
+        |--------------------------------------------------------------------------
+        */
 
         $elapsedSeconds =
-            $booking->created_at->diffInSeconds(now());
+            $booking->created_at
+                ->diffInSeconds(now());
 
-
-        // =====================================================
-        // 30 MINUTE CANCELLATION LIMIT
-        // =====================================================
 
         if (
             $elapsedSeconds > 1800
         ) {
+
             return response()->json([
+
                 'success' => false,
 
                 'message' =>
@@ -289,74 +303,246 @@ class ServiceBookingController extends Controller
 
                 'eligible' =>
                     false,
+
             ], 422);
         }
 
 
-        // =====================================================
-        // CANCEL BOOKING
-        // =====================================================
+        /*
+        |--------------------------------------------------------------------------
+        | Cancel Booking
+        |--------------------------------------------------------------------------
+        */
 
         $booking->update([
+
             'booking_status' =>
                 'cancelled',
+
         ]);
 
 
-        // =====================================================
-        // RETURN SUCCESS
-        // =====================================================
-
         return response()->json([
+
             'success' => true,
 
             'message' =>
                 'Service request cancelled successfully.',
 
             'eligible' =>
-                false,
+                true,
 
             'booking' =>
                 $booking->load([
                     'customer',
                     'technician',
                 ]),
+
         ]);
     }
 
 
     // =========================================================
-    // ADMIN SERVICE BOOKINGS
+    // TECHNICIAN: VIEW OWN ASSIGNED BOOKINGS
     // =========================================================
 
+    public function technicianIndex(
+        Request $request
+    ) {
 
-    /**
-     * Admin: view all service bookings
-     *
-     * Cancelled bookings remain visible to admin
-     * for history and record keeping.
-     */
-    public function adminIndex(Request $request)
-    {
-        // =====================================================
-        // ADMIN CHECK
-        // =====================================================
+        /*
+        |--------------------------------------------------------------------------
+        | Get Logged In User
+        |--------------------------------------------------------------------------
+        */
+
+        $user = $request->user();
+
+
+        /*
+        |--------------------------------------------------------------------------
+        | Find Technician Profile By Email
+        |--------------------------------------------------------------------------
+        |
+        | Technician login is authenticated through Sanctum.
+        | The authenticated user may not be an instance of
+        | the Technician model, so we find the technician
+        | using the logged-in user's email.
+        |
+        */
+
+        $technician = Technician::where(
+            'email',
+            $user->email
+        )->first();
+
+
+        /*
+        |--------------------------------------------------------------------------
+        | Technician Profile Not Found
+        |--------------------------------------------------------------------------
+        */
+
+        if (!$technician) {
+
+            return response()->json([
+
+                'success' => false,
+
+                'message' =>
+                    'Technician profile not found.',
+
+                'bookings' =>
+                    [],
+
+            ], 404);
+        }
+
+
+        /*
+        |--------------------------------------------------------------------------
+        | Get Assigned Service Bookings
+        |--------------------------------------------------------------------------
+        */
+
+        $bookings = ServiceBooking::with([
+            'customer',
+            'technician',
+        ])
+            ->where(
+                'technician_id',
+                $technician->id
+            )
+            ->where(
+                'booking_status',
+                '!=',
+                'cancelled'
+            )
+            ->latest()
+            ->get();
+
+
+        /*
+        |--------------------------------------------------------------------------
+        | Statistics
+        |--------------------------------------------------------------------------
+        */
+
+        $totalAssignments =
+            $bookings->count();
+
+
+        $pending =
+            $bookings->where(
+                'booking_status',
+                'pending'
+            )->count();
+
+
+        $inProgress =
+            $bookings->whereIn(
+                'booking_status',
+                [
+                    'confirmed',
+                    'assigned',
+                    'processing',
+                    'on_the_way',
+                    'working',
+                ]
+            )->count();
+
+
+        $completed =
+            $bookings->where(
+                'booking_status',
+                'completed'
+            )->count();
+
+
+        /*
+        |--------------------------------------------------------------------------
+        | Response
+        |--------------------------------------------------------------------------
+        */
+
+        return response()->json([
+
+            'success' => true,
+
+            'message' =>
+                'Technician assignments retrieved successfully.',
+
+            'technician' => [
+
+                'id' =>
+                    $technician->id,
+
+                'name' =>
+                    $technician->name,
+
+                'email' =>
+                    $technician->email,
+
+                'phone' =>
+                    $technician->phone,
+
+                'specialization' =>
+                    $technician->specialization,
+
+                'status' =>
+                    $technician->status,
+
+                'picture' =>
+                    $technician->picture,
+
+            ],
+
+            'statistics' => [
+
+                'total' =>
+                    $totalAssignments,
+
+                'pending' =>
+                    $pending,
+
+                'in_progress' =>
+                    $inProgress,
+
+                'completed' =>
+                    $completed,
+
+            ],
+
+            'bookings' =>
+                $bookings,
+
+        ]);
+    }
+
+
+    // =========================================================
+    // ADMIN: VIEW ALL SERVICE BOOKINGS
+    // =========================================================
+
+    public function adminIndex(
+        Request $request
+    ) {
 
         if (
-            $request->user()->role !== 'admin'
+            $request->user()->role !==
+            'admin'
         ) {
+
             return response()->json([
+
                 'success' => false,
 
                 'message' =>
                     'Unauthorized.',
+
             ], 403);
         }
 
-
-        // =====================================================
-        // GET ALL BOOKINGS
-        // =====================================================
 
         $bookings = ServiceBooking::with([
             'customer',
@@ -367,77 +553,88 @@ class ServiceBookingController extends Controller
 
 
         return response()->json([
+
             'success' => true,
 
             'bookings' =>
                 $bookings,
+
         ]);
     }
 
 
-    /**
-     * Admin: assign technician to service booking
-     */
+    // =========================================================
+    // ADMIN: ASSIGN TECHNICIAN
+    // =========================================================
+
     public function assignTechnician(
         Request $request,
         string $id
     ) {
-        // =====================================================
-        // ADMIN CHECK
-        // =====================================================
 
         if (
-            $request->user()->role !== 'admin'
+            $request->user()->role !==
+            'admin'
         ) {
+
             return response()->json([
+
                 'success' => false,
 
                 'message' =>
                     'Unauthorized.',
+
             ], 403);
         }
 
 
-        // =====================================================
-        // VALIDATE TECHNICIAN
-        // =====================================================
+        $validated =
+            $request->validate([
 
-        $validated = $request->validate([
-            'technician_id' => [
-                'required',
-                'integer',
-                'exists:technicians,id',
-            ],
-        ]);
+                'technician_id' => [
 
+                    'required',
 
-        // =====================================================
-        // FIND BOOKING
-        // =====================================================
+                    'integer',
+
+                    'exists:technicians,id',
+
+                ],
+
+            ]);
+
 
         $booking =
             ServiceBooking::findOrFail($id);
 
 
-        // =====================================================
-        // DO NOT ASSIGN CANCELLED BOOKING
-        // =====================================================
+        /*
+        |--------------------------------------------------------------------------
+        | Do Not Assign Cancelled Booking
+        |--------------------------------------------------------------------------
+        */
 
         if (
-            $booking->booking_status === 'cancelled'
+            $booking->booking_status ===
+            'cancelled'
         ) {
+
             return response()->json([
+
                 'success' => false,
 
                 'message' =>
                     'A cancelled service booking cannot be assigned.',
+
             ], 422);
         }
 
 
-        // =====================================================
-        // FIND TECHNICIAN
-        // =====================================================
+        /*
+        |--------------------------------------------------------------------------
+        | Find Technician
+        |--------------------------------------------------------------------------
+        */
 
         $technician =
             Technician::find(
@@ -445,41 +642,48 @@ class ServiceBookingController extends Controller
             );
 
 
-        // =====================================================
-        // CHECK TECHNICIAN STATUS
-        // =====================================================
+        /*
+        |--------------------------------------------------------------------------
+        | Technician Must Be Active
+        |--------------------------------------------------------------------------
+        */
 
         if (
             !$technician ||
-            $technician->status !== 'active'
+            $technician->status !==
+            'active'
         ) {
+
             return response()->json([
+
                 'success' => false,
 
                 'message' =>
                     'Selected technician is not active.',
+
             ], 422);
         }
 
 
-        // =====================================================
-        // ASSIGN TECHNICIAN
-        // =====================================================
+        /*
+        |--------------------------------------------------------------------------
+        | Assign Technician
+        |--------------------------------------------------------------------------
+        */
 
         $booking->update([
+
             'technician_id' =>
-                $validated['technician_id'],
+                $technician->id,
 
             'booking_status' =>
                 'assigned',
+
         ]);
 
 
-        // =====================================================
-        // RETURN UPDATED BOOKING
-        // =====================================================
-
         return response()->json([
+
             'success' => true,
 
             'message' =>
@@ -490,62 +694,69 @@ class ServiceBookingController extends Controller
                     'customer',
                     'technician',
                 ]),
+
         ]);
     }
 
 
-    /**
-     * Admin: update service booking status
-     */
+    // =========================================================
+    // ADMIN: UPDATE SERVICE BOOKING STATUS
+    // =========================================================
+
     public function updateStatus(
         Request $request,
         string $id
     ) {
-        // =====================================================
-        // ADMIN CHECK
-        // =====================================================
 
         if (
-            $request->user()->role !== 'admin'
+            $request->user()->role !==
+            'admin'
         ) {
+
             return response()->json([
+
                 'success' => false,
 
                 'message' =>
                     'Unauthorized.',
+
             ], 403);
         }
 
 
-        // =====================================================
-        // VALIDATE STATUS
-        // =====================================================
+        $validated =
+            $request->validate([
 
-        $validated = $request->validate([
-            'status' => [
-                'required',
-                'in:pending,confirmed,assigned,processing,on_the_way,working,completed,cancelled',
-            ],
+                'status' => [
 
-            'admin_notes' => [
-                'nullable',
-                'string',
-                'max:3000',
-            ],
-        ]);
+                    'required',
 
+                    'in:pending,confirmed,assigned,processing,on_the_way,working,completed,cancelled',
 
-        // =====================================================
-        // FIND BOOKING
-        // =====================================================
+                ],
+
+                'admin_notes' => [
+
+                    'nullable',
+
+                    'string',
+
+                    'max:3000',
+
+                ],
+
+            ]);
+
 
         $booking =
             ServiceBooking::findOrFail($id);
 
 
-        // =====================================================
-        // PREVENT PROCESSING WITHOUT TECHNICIAN
-        // =====================================================
+        /*
+        |--------------------------------------------------------------------------
+        | Technician Required For Service Progress
+        |--------------------------------------------------------------------------
+        */
 
         if (
             in_array(
@@ -560,56 +771,76 @@ class ServiceBookingController extends Controller
             &&
             !$booking->technician_id
         ) {
+
             return response()->json([
+
                 'success' => false,
 
                 'message' =>
                     'A technician must be assigned before starting or completing the service.',
+
             ], 422);
         }
 
 
-        // =====================================================
-        // PREVENT CHANGING COMPLETED BOOKING
-        // =====================================================
+        /*
+        |--------------------------------------------------------------------------
+        | Completed Booking Cannot Be Changed
+        |--------------------------------------------------------------------------
+        */
 
         if (
-            $booking->booking_status === 'completed'
+            $booking->booking_status ===
+            'completed'
             &&
-            $validated['status'] !== 'completed'
+            $validated['status'] !==
+            'completed'
         ) {
+
             return response()->json([
+
                 'success' => false,
 
                 'message' =>
                     'A completed service booking cannot be changed.',
+
             ], 422);
         }
 
 
-        // =====================================================
-        // PREVENT CHANGING CANCELLED BOOKING
-        // =====================================================
+        /*
+        |--------------------------------------------------------------------------
+        | Cancelled Booking Cannot Be Changed
+        |--------------------------------------------------------------------------
+        */
 
         if (
-            $booking->booking_status === 'cancelled'
+            $booking->booking_status ===
+            'cancelled'
             &&
-            $validated['status'] !== 'cancelled'
+            $validated['status'] !==
+            'cancelled'
         ) {
+
             return response()->json([
+
                 'success' => false,
 
                 'message' =>
                     'A cancelled service booking cannot be changed.',
+
             ], 422);
         }
 
 
-        // =====================================================
-        // UPDATE BOOKING
-        // =====================================================
+        /*
+        |--------------------------------------------------------------------------
+        | Update Booking
+        |--------------------------------------------------------------------------
+        */
 
         $booking->update([
+
             'booking_status' =>
                 $validated['status'],
 
@@ -620,14 +851,12 @@ class ServiceBookingController extends Controller
                 )
                     ? $validated['admin_notes']
                     : $booking->admin_notes,
+
         ]);
 
 
-        // =====================================================
-        // RETURN UPDATED BOOKING
-        // =====================================================
-
         return response()->json([
+
             'success' => true,
 
             'message' =>
@@ -638,6 +867,7 @@ class ServiceBookingController extends Controller
                     'customer',
                     'technician',
                 ]),
+
         ]);
     }
 }

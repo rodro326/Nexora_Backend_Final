@@ -4,20 +4,18 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use App\Models\Technician;
 
 class Order extends Model
 {
     use HasFactory;
 
-
-    /**
-     * =====================================================
-     * MASS ASSIGNMENT
-     * =====================================================
-     */
     protected $fillable = [
         'order_number',
         'customer_id',
+        'technician_id',
+        'technician_received',
+        'technician_received_at',
         'total_amount',
         'order_status',
         'payment_status',
@@ -26,16 +24,11 @@ class Order extends Model
         'notes',
     ];
 
+    protected $casts = [
+        'technician_received' => 'boolean',
+        'technician_received_at' => 'datetime',
+    ];
 
-    /**
-     * =====================================================
-     * CUSTOMER
-     * =====================================================
-     *
-     * orders.customer_id
-     * ->
-     * users.id
-     */
     public function customer()
     {
         return $this->belongsTo(
@@ -44,12 +37,14 @@ class Order extends Model
         );
     }
 
+    public function technician()
+    {
+        return $this->belongsTo(
+            Technician::class,
+            'technician_id'
+        );
+    }
 
-    /**
-     * =====================================================
-     * ORDER ITEMS
-     * =====================================================
-     */
     public function items()
     {
         return $this->hasMany(
@@ -58,16 +53,18 @@ class Order extends Model
         );
     }
 
-
-    /**
-     * =====================================================
-     * REFUND REQUEST
-     * =====================================================
-     */
     public function refundRequest()
     {
         return $this->hasOne(
             RefundRequest::class,
+            'order_id'
+        );
+    }
+
+    public function reviews()
+    {
+        return $this->hasMany(
+            Review::class,
             'order_id'
         );
     }

@@ -10,15 +10,18 @@ use App\Http\Controllers\Api\ProductController;
 use App\Http\Controllers\Api\InventoryController;
 use App\Http\Controllers\Api\UserController;
 use App\Http\Controllers\Api\OrderController;
+use App\Http\Controllers\Api\ReviewController;
 use App\Http\Controllers\Api\AiController;
 use App\Http\Controllers\Api\ServiceBookingController;
 use App\Http\Controllers\Api\PaymentController;
+use App\Http\Controllers\Api\TechnicianAuthController;
 use App\Http\Controllers\TechnicianController;
+use App\Http\Controllers\Api\DashboardController;
 
 
-// =====================================================
-// AUTHENTICATION
-// =====================================================
+// =========================================================
+// Authentication
+// =========================================================
 
 Route::post(
     '/register',
@@ -35,10 +38,30 @@ Route::post(
     [AuthController::class, 'verifyOtp']
 );
 
+Route::post(
+    '/forgot-password',
+    [AuthController::class, 'forgotPassword']
+);
 
-// =====================================================
-// CATEGORIES
-// =====================================================
+Route::post(
+    '/reset-password',
+    [AuthController::class, 'resetPassword']
+);
+
+
+// =========================================================
+// Technician Authentication
+// =========================================================
+
+Route::post(
+    '/technician/login',
+    [TechnicianAuthController::class, 'login']
+);
+
+
+// =========================================================
+// Categories
+// =========================================================
 
 Route::apiResource(
     'categories',
@@ -46,9 +69,9 @@ Route::apiResource(
 );
 
 
-// =====================================================
-// BRANDS
-// =====================================================
+// =========================================================
+// Brands
+// =========================================================
 
 Route::apiResource(
     'brands',
@@ -56,9 +79,9 @@ Route::apiResource(
 );
 
 
-// =====================================================
-// PRODUCTS
-// =====================================================
+// =========================================================
+// Products
+// =========================================================
 
 Route::apiResource(
     'products',
@@ -66,9 +89,9 @@ Route::apiResource(
 );
 
 
-// =====================================================
-// CATEGORY PRODUCTS
-// =====================================================
+// =========================================================
+// Category Products
+// =========================================================
 
 Route::get(
     '/categories/{category}/products',
@@ -76,9 +99,9 @@ Route::get(
 );
 
 
-// =====================================================
-// INVENTORIES
-// =====================================================
+// =========================================================
+// Inventories
+// =========================================================
 
 Route::apiResource(
     'inventories',
@@ -86,9 +109,9 @@ Route::apiResource(
 );
 
 
-// =====================================================
-// USER / CUSTOMER MANAGEMENT
-// =====================================================
+// =========================================================
+// Users
+// =========================================================
 
 Route::get(
     '/users',
@@ -116,9 +139,9 @@ Route::patch(
 );
 
 
-// =====================================================
-// TECHNICIAN APIs
-// =====================================================
+// =========================================================
+// Technicians
+// =========================================================
 
 Route::get(
     '/technicians',
@@ -146,9 +169,9 @@ Route::delete(
 );
 
 
-// =====================================================
-// AI APIs
-// =====================================================
+// =========================================================
+// AI
+// =========================================================
 
 Route::post(
     '/ai/chat',
@@ -161,15 +184,29 @@ Route::post(
 );
 
 
-// =====================================================
-// PROTECTED APIs
-// =====================================================
+// =========================================================
+// Public Reviews
+// =========================================================
+
+Route::get(
+    '/reviews',
+    [ReviewController::class, 'index']
+);
+
+
+// =========================================================
+// Protected Routes
+// =========================================================
 
 Route::middleware('auth:sanctum')->group(function () {
 
-    // =================================================
-    // AUTH
-    // =================================================
+    // =====================================================
+    // Logout
+    // =====================================================
+Route::get(
+    '/admin/dashboard',
+    [DashboardController::class, 'index']
+);
 
     Route::post(
         '/logout',
@@ -177,68 +214,121 @@ Route::middleware('auth:sanctum')->group(function () {
     );
 
 
-    // =================================================
-    // CURRENT LOGGED-IN USER
-    // =================================================
+    // =====================================================
+    // Reviews
+    // =====================================================
+
+    Route::post(
+        '/reviews',
+        [ReviewController::class, 'store']
+    );
+
+
+    // =====================================================
+    // Current User
+    // =====================================================
 
     Route::get(
         '/user',
         function (Request $request) {
-
             return response()->json([
                 'success' => true,
                 'user' => $request->user(),
             ]);
-
         }
     );
 
 
-    // =================================================
-    // ADMIN ORDERS
-    // =================================================
+    // =====================================================
+    // Admin Orders
+    // =====================================================
 
-    // Admin: view all orders
     Route::get(
         '/admin/orders',
         [OrderController::class, 'adminIndex']
     );
 
+    Route::get(
+        '/admin/orders/{id}',
+        [OrderController::class, 'adminShow']
+    );
 
-    // Admin: confirm online payment for an order
+    Route::patch(
+        '/admin/orders/{id}/assign-technician',
+        [OrderController::class, 'assignTechnician']
+    );
+
     Route::patch(
         '/admin/orders/{id}/confirm-payment',
         [OrderController::class, 'confirmPayment']
     );
 
+    Route::patch(
+        '/admin/orders/{id}/status',
+        [OrderController::class, 'adminUpdateStatus']
+    );
 
-    // =================================================
-    // ADMIN PAYMENTS
-    // =================================================
 
-    // Admin: view all payments
+    // =====================================================
+    // Technician Orders
+    // =====================================================
+
+    // My Assignments
+    Route::get(
+        '/technician/assignments',
+        [OrderController::class, 'technicianAssignments']
+    );
+
+
+    // Assignment Details
+    Route::get(
+        '/technician/orders/{id}',
+        [OrderController::class, 'technicianShow']
+    );
+
+
+    // Technician Update Status
+    Route::patch(
+        '/technician/orders/{id}/status',
+        [OrderController::class, 'technicianUpdateStatus']
+    );
+
+
+    // Technician Received
+    //
+    // IMPORTANT:
+    // Controller method is technicianReceivedTask
+    // NOT technicianReceived
+    //
+    Route::patch(
+        '/technician/orders/{id}/received',
+        [OrderController::class, 'technicianReceivedTask']
+    );
+
+
+    // =====================================================
+    // Admin Payments
+    // =====================================================
+
     Route::get(
         '/admin/payments',
         [PaymentController::class, 'adminIndex']
     );
 
 
-    // =================================================
-    // ADMIN REFUND REQUESTS
-    // =================================================
+    // =====================================================
+    // Admin Refund Requests
+    // =====================================================
 
-    // Admin: view all customer refund requests
     Route::get(
         '/admin/payments-refunds',
         [PaymentController::class, 'refunds']
     );
 
 
-    // =================================================
-    // ADMIN PAYMENT CONFIRMATION
-    // =================================================
-
-    // Admin: confirm online payment
+    // =====================================================
+    // Admin Payment Confirmation
+    // =====================================================
 
     Route::patch(
         '/admin/payments/{id}/confirm',
@@ -251,24 +341,9 @@ Route::middleware('auth:sanctum')->group(function () {
     );
 
 
-    // =================================================
-    // ADMIN REFUND APPROVAL
-    // =================================================
-
-    // Admin: approve customer refund request
-    //
-    // IMPORTANT:
-    // এখানে {id} হলো RefundRequest ID.
-    //
-    // Example:
-    //
-    // RefundRequest ID = 3
-    //
-    // PATCH /api/admin/payments/3/approve
-    //
-    // অথবা
-    //
-    // POST /api/admin/payments/3/approve
+    // =====================================================
+    // Admin Refund Approval
+    // =====================================================
 
     Route::patch(
         '/admin/payments/{id}/approve',
@@ -281,24 +356,9 @@ Route::middleware('auth:sanctum')->group(function () {
     );
 
 
-    // =================================================
-    // ADMIN REFUND COMPLETION
-    // =================================================
-
-    // Admin: complete approved refund
-    //
-    // IMPORTANT:
-    // এখানে {id} হলো RefundRequest ID.
-    //
-    // Example:
-    //
-    // RefundRequest ID = 3
-    //
-    // PATCH /api/admin/payments/3/refund
-    //
-    // অথবা
-    //
-    // POST /api/admin/payments/3/refund
+    // =====================================================
+    // Admin Refund Completion
+    // =====================================================
 
     Route::patch(
         '/admin/payments/{id}/refund',
@@ -311,113 +371,118 @@ Route::middleware('auth:sanctum')->group(function () {
     );
 
 
-    // =================================================
-    // ADMIN SERVICE BOOKINGS
-    // =================================================
+    // =====================================================
+    // Admin Service Bookings
+    // =====================================================
 
-    // Admin: view all service bookings
     Route::get(
         '/admin/service-bookings',
         [ServiceBookingController::class, 'adminIndex']
     );
 
-
-    // Admin: assign technician
     Route::patch(
         '/admin/service-bookings/{id}/assign-technician',
         [ServiceBookingController::class, 'assignTechnician']
     );
 
-
-    // Admin: update service booking status
     Route::patch(
         '/admin/service-bookings/{id}/status',
         [ServiceBookingController::class, 'updateStatus']
     );
 
 
-    // =================================================
-    // CUSTOMER ORDERS
-    // =================================================
+    // =====================================================
+    // Customer Orders
+    // =====================================================
 
-    // Customer: view all own orders
     Route::get(
         '/orders',
         [OrderController::class, 'index']
     );
 
-
-    // Customer: create order
     Route::post(
         '/orders',
         [OrderController::class, 'store']
     );
 
-
-    // Customer: view specific order
     Route::get(
         '/orders/{id}',
         [OrderController::class, 'show']
     );
 
 
-    // =================================================
-    // COD ORDER CANCELLATION
-    // =================================================
+    // =====================================================
+    // Customer Order Update
+    // =====================================================
 
-    // Customer: cancel COD order
+    Route::put(
+        '/orders/{id}',
+        [OrderController::class, 'update']
+    );
+
+    Route::patch(
+        '/orders/{id}',
+        [OrderController::class, 'update']
+    );
+
+
+    // =====================================================
+    // Cancel COD Order
+    // =====================================================
+
     Route::post(
         '/orders/{id}/cancel',
         [OrderController::class, 'cancel']
     );
 
 
-    // =================================================
-    // ONLINE PAYMENT REFUND REQUEST
-    // =================================================
+    // =====================================================
+    // Online Payment Refund
+    // =====================================================
 
-    // Customer: request refund for online payment
     Route::post(
         '/orders/{id}/refund',
         [OrderController::class, 'refund']
     );
 
 
-    // =================================================
-    // CUSTOMER SERVICE BOOKINGS
-    // =================================================
+    // =====================================================
+    // Customer Service Bookings
+    // =====================================================
 
-    // Customer: create service booking
     Route::post(
         '/service-bookings',
         [ServiceBookingController::class, 'store']
     );
 
-
-    // Customer: view all own service bookings
     Route::get(
         '/service-bookings',
         [ServiceBookingController::class, 'index']
     );
 
-
-    // Customer: view one own service booking
     Route::get(
         '/service-bookings/{id}',
         [ServiceBookingController::class, 'show']
     );
 
 
-    // =================================================
-    // CUSTOMER SERVICE BOOKING CANCELLATION
-    // =================================================
-
-    // Customer: cancel service request
-    // within 30 minutes of creation.
+    // =====================================================
+    // Cancel Service Booking
+    // =====================================================
 
     Route::post(
         '/service-bookings/{id}/cancel',
         [ServiceBookingController::class, 'cancel']
+    );
+
+
+    // =====================================================
+    // Technician Service Bookings
+    // =====================================================
+
+    Route::get(
+        '/technician/service-bookings',
+        [ServiceBookingController::class, 'technicianIndex']
     );
 
 });

@@ -14,129 +14,217 @@ use Illuminate\Support\Facades\Mail;
 
 class AuthController extends Controller
 {
-    /**
-     * Register User
-     */
     public function register(RegisterRequest $request)
     {
         $otp = rand(100000, 999999);
 
         $user = User::create([
-            'name'          => $request->name,
-            'email'         => $request->email,
-            'password'      => Hash::make($request->password),
-            'otp'           => $otp,
+            'name' => $request->name,
+            'email' => $request->email,
+            'password' => Hash::make($request->password),
+            'otp' => $otp,
             'otp_expire_at' => now()->addMinutes(10),
         ]);
 
-        Mail::to($user->email)->send(new OtpMail($otp));
+        Mail::to($user->email)->send(
+            new OtpMail($otp)
+        );
 
         return response()->json([
             'success' => true,
             'message' => 'Registration successful.',
-            'user'    => $user,
+            'user' => $user,
         ], 201);
     }
 
-    /**
-     * Login User
-     */
     public function login(LoginRequest $request)
     {
-        $user = User::where('email', $request->email)->first();
+        $user = User::where(
+            'email',
+            $request->email
+        )->first();
 
-        // Invalid email or password
-        if (!$user || !Hash::check($request->password, $user->password)) {
-
+        if (
+            !$user ||
+            !Hash::check(
+                $request->password,
+                $user->password
+            )
+        ) {
             return response()->json([
                 'success' => false,
                 'message' => 'Invalid email or password.',
             ], 401);
-
         }
 
-        // Email not verified
         if (!$user->email_verified_at) {
-
             return response()->json([
                 'success' => false,
                 'message' => 'Please verify your email first.',
             ], 403);
-
         }
 
-        // Account blocked
         if ($user->status === 'blocked') {
-
             return response()->json([
                 'success' => false,
-                'message' => 'Your account has been blocked by the administrator.',
+                'message' =>
+                    'Your account has been blocked by the administrator.',
             ], 403);
-
         }
 
-        $token = $user->createToken('auth_token')->plainTextToken;
+        $token = $user
+            ->createToken('auth_token')
+            ->plainTextToken;
 
         return response()->json([
             'success' => true,
             'message' => 'Login successful.',
-            'token'   => $token,
-            'user'    => $user,
+            'token' => $token,
+            'user' => $user,
         ]);
     }
 
-    /**
-     * Verify OTP
-     */
-    public function verifyOtp(VerifyOtpRequest $request)
+    public function forgotPassword(Request $request)
     {
-        $user = User::where('email', $request->email)->first();
+        $request->validate([
+            'email' => 'required|email',
+        ]);
+
+        $user = User::where(
+            'email',
+            $request->email
+        )->first();
 
         if (!$user) {
+            return response()->json([
+                'success' => false,
+                'message' =>
+                    'No account found with this email address.',
+            ], 404);
+        }
 
+        $otp = rand(100000, 999999);
+
+        $user->update([
+            'reset_otp' => $otp,
+            'reset_otp_expire_at' => now()->addMinutes(10),
+        ]);
+
+        Mail::to($user->email)->send(
+            new OtpMail($otp)
+        );
+
+        return response()->json([
+            'success' => true,
+            'message' =>
+                'Password reset OTP has been sent to your email.',
+        ]);
+    }
+
+    public function resetPassword(Request $request)
+    {
+        $request->validate([
+            'email' => 'required|email',
+            'otp' => 'required|digits:6',
+            'password' => 'required|min:8|same:password_confirmation',
+        ]);
+
+        $user = User::where(
+            'email',
+            $request->email
+        )->first();
+
+        if (!$user) {
             return response()->json([
                 'success' => false,
                 'message' => 'User not found.',
             ], 404);
-
         }
 
-        if ($user->otp != $request->otp) {
-
+        if ($user->reset_otp != $request->otp) {
             return response()->json([
                 'success' => false,
                 'message' => 'Invalid OTP.',
             ], 400);
-
         }
 
-        if (now()->greaterThan($user->otp_expire_at)) {
-
+        if (
+            !$user->reset_otp_expire_at ||
+            now()->greaterThan(
+                $user->reset_otp_expire_at
+            )
+        ) {
             return response()->json([
                 'success' => false,
                 'message' => 'OTP has expired.',
             ], 400);
-
         }
 
         $user->update([
-            'otp'               => null,
-            'otp_expire_at'     => null,
+            'password' => Hash::make(
+                $request->password
+            ),
+            'reset_otp' => null,
+            'reset_otp_expire_at' => null,
+        ]);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Password reset successfully.',
+        ]);
+    }
+
+    public function verifyOtp(VerifyOtpRequest $request)
+    {
+        $user = User::where(
+            'email',
+            $request->email
+        )->first();
+
+        if (!$user) {
+            return response()->json([
+                'success' => false,
+                'message' => 'User not found.',
+            ], 404);
+        }
+
+        if ($user->otp != $request->otp) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Invalid OTP.',
+            ], 400);
+        }
+
+        if (
+            now()->greaterThan(
+                $user->otp_expire_at
+            )
+        ) {
+            return response()->json([
+                'success' => false,
+                'message' => 'OTP has expired.',
+            ], 400);
+        }
+
+        $user->update([
+            'otp' => null,
+            'otp_expire_at' => null,
             'email_verified_at' => now(),
         ]);
 
         return response()->json([
             'success' => true,
-            'message' => 'Email verified successfully.',
+            'message' =>
+                'Email verified successfully.',
         ]);
     }
 
-    /**
-     * Logout User
-     */
     public function logout(Request $request)
     {
-        $request->user()->currentAccessToken()->delete();
+        $request
+            ->user()
+            ->currentAccessToken()
+            ->delete();
 
         return response()->json([
             'success' => true,
