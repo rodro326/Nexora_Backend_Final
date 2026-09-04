@@ -8,6 +8,7 @@ use App\Models\Product;
 use App\Models\OrderItem;
 use App\Models\RefundRequest;
 use App\Models\Technician;
+use App\Models\Notification;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -281,6 +282,23 @@ class OrderController extends Controller
                 ]);
             });
 
+            /*
+            |--------------------------------------------------------------------------
+            | ADMIN NOTIFICATION - NEW ORDER
+            |--------------------------------------------------------------------------
+            */
+
+            $customerName =
+                $request->user()->name
+                ?? 'Customer';
+
+            $this->createAdminNotification(
+                'order_created',
+                'New Order Received',
+                "New order {$order->order_number} has been placed by {$customerName}.",
+                $order->id
+            );
+
             return response()->json([
 
                 'success' => true,
@@ -348,26 +366,6 @@ class OrderController extends Controller
 
     /**
      * Admin: Display orders according to payment rules.
-     *
-     * Rules:
-     *
-     * COD
-     *     -> Show directly.
-     *
-     * Online + Admin Received
-     *     -> Show.
-     *
-     * Online + Refunded
-     *     -> Show as refunded.
-     *
-     * Online + Pending
-     *     -> Do NOT show.
-     *
-     * Online + Failed
-     *     -> Do NOT show.
-     *
-     * Cancelled
-     *     -> Show as cancelled.
      */
     public function adminIndex(Request $request)
     {
@@ -499,6 +497,19 @@ class OrderController extends Controller
                 'assigned',
 
         ]);
+
+        /*
+        |--------------------------------------------------------------------------
+        | ADMIN NOTIFICATION - TECHNICIAN ASSIGNED
+        |--------------------------------------------------------------------------
+        */
+
+        $this->createAdminNotification(
+            'technician_assigned',
+            'Technician Assigned',
+            "Technician {$technician->name} has been assigned to order {$order->order_number}.",
+            $order->id
+        );
 
         return response()->json([
 
@@ -865,6 +876,28 @@ class OrderController extends Controller
 
         ]);
 
+        /*
+        |--------------------------------------------------------------------------
+        | ADMIN NOTIFICATION - TECHNICIAN STATUS
+        |--------------------------------------------------------------------------
+        */
+
+        $statusLabel =
+            ucfirst(
+                str_replace(
+                    '_',
+                    ' ',
+                    $newStatus
+                )
+            );
+
+        $this->createAdminNotification(
+            'technician_order_status',
+            'Order Status Updated',
+            "Technician {$technician->name} changed order {$order->order_number} status to {$statusLabel}.",
+            $order->id
+        );
+
         $order->load([
             'customer',
             'items.product',
@@ -969,6 +1002,19 @@ class OrderController extends Controller
 
         ]);
 
+        /*
+        |--------------------------------------------------------------------------
+        | ADMIN NOTIFICATION - TASK RECEIVED
+        |--------------------------------------------------------------------------
+        */
+
+        $this->createAdminNotification(
+            'technician_received',
+            'Technician Received Order',
+            "Technician {$technician->name} has received order {$order->order_number}.",
+            $order->id
+        );
+
         $order->load([
             'customer',
             'items.product',
@@ -1003,12 +1049,6 @@ class OrderController extends Controller
 
     /**
      * Admin: Confirm online payment.
-     *
-     * NOTE:
-     * PaymentController-এর confirm() বর্তমানে
-     * admin_received flag set করে।
-     *
-     * এই method compatibility-এর জন্য রাখা হয়েছে।
      */
     public function confirmPayment(
         Request $request,
@@ -1096,6 +1136,19 @@ class OrderController extends Controller
                 ),
 
         ]);
+
+        /*
+        |--------------------------------------------------------------------------
+        | ADMIN NOTIFICATION - PAYMENT RECEIVED
+        |--------------------------------------------------------------------------
+        */
+
+        $this->createAdminNotification(
+            'payment_received',
+            'Online Payment Received',
+            "Online payment for order {$order->order_number} has been received and confirmed.",
+            $order->id
+        );
 
         $order->refresh();
 
@@ -1353,6 +1406,19 @@ class OrderController extends Controller
 
         ]);
 
+        /*
+        |--------------------------------------------------------------------------
+        | ADMIN NOTIFICATION - ORDER CANCELLED
+        |--------------------------------------------------------------------------
+        */
+
+        $this->createAdminNotification(
+            'order_cancelled',
+            'Order Cancelled',
+            "Customer cancelled order {$order->order_number}.",
+            $order->id
+        );
+
         return response()->json([
 
             'success' => true,
@@ -1547,6 +1613,23 @@ class OrderController extends Controller
 
             ]);
 
+        /*
+        |--------------------------------------------------------------------------
+        | ADMIN NOTIFICATION - REFUND REQUEST
+        |--------------------------------------------------------------------------
+        */
+
+        $customerName =
+            $request->user()->name
+            ?? 'Customer';
+
+        $this->createAdminNotification(
+            'refund_requested',
+            'New Refund Request',
+            "Customer {$customerName} requested a refund for order {$order->order_number}.",
+            $order->id
+        );
+
         return response()->json([
 
             'success' => true,
@@ -1600,12 +1683,43 @@ class OrderController extends Controller
         $order =
             Order::findOrFail($id);
 
+        $oldStatus =
+            $order->order_status;
+
+        $newStatus =
+            $validated['status'];
+
         $order->update([
 
             'order_status' =>
-                $validated['status'],
+                $newStatus,
 
         ]);
+
+        /*
+        |--------------------------------------------------------------------------
+        | ADMIN NOTIFICATION - ADMIN STATUS UPDATE
+        |--------------------------------------------------------------------------
+        */
+
+        if ($oldStatus !== $newStatus) {
+
+            $statusLabel =
+                ucfirst(
+                    str_replace(
+                        '_',
+                        ' ',
+                        $newStatus
+                    )
+                );
+
+            $this->createAdminNotification(
+                'admin_order_status',
+                'Order Status Updated',
+                "Order {$order->order_number} status changed to {$statusLabel}.",
+                $order->id
+            );
+        }
 
         return response()->json([
 
@@ -1652,46 +1766,17 @@ class OrderController extends Controller
                 )
             );
 
-        /*
-        |--------------------------------------------------------------------------
-        | Cancelled orders
-        |--------------------------------------------------------------------------
-        |
-        | Cancelled order must remain visible
-        | so admin can see "Cancelled".
-        |
-        */
-
         if (
             $order->order_status === 'cancelled'
         ) {
             return true;
         }
 
-        /*
-        |--------------------------------------------------------------------------
-        | COD
-        |--------------------------------------------------------------------------
-        |
-        | COD orders directly appear in Admin Orders.
-        |
-        */
-
         if (
             $paymentType === 'cod'
         ) {
             return true;
         }
-
-        /*
-        |--------------------------------------------------------------------------
-        | Online Refunded
-        |--------------------------------------------------------------------------
-        |
-        | Refunded online order remains in the
-        | same order row.
-        |
-        */
 
         if (
             $paymentType === 'online' &&
@@ -1700,31 +1785,12 @@ class OrderController extends Controller
             return true;
         }
 
-        /*
-        |--------------------------------------------------------------------------
-        | Online Received
-        |--------------------------------------------------------------------------
-        |
-        | Only admin-confirmed online payment
-        | appears in Admin Orders.
-        |
-        */
-
         if (
             $paymentType === 'online' &&
             $this->isAdminReceived($order)
         ) {
             return true;
         }
-
-        /*
-        |--------------------------------------------------------------------------
-        | Online Pending / Failed / Unknown
-        |--------------------------------------------------------------------------
-        |
-        | Do not show.
-        |
-        */
 
         return false;
     }
@@ -1860,40 +1926,10 @@ class OrderController extends Controller
                 )
             );
 
-        /*
-        |--------------------------------------------------------------------------
-        | Display Payment Status
-        |--------------------------------------------------------------------------
-        |
-        | Online admin received
-        | -> received
-        |
-        | Refunded
-        | -> refunded
-        |
-        | COD technician received
-        | -> received
-        |
-        */
-
         $displayPaymentStatus =
             $this->getAdminPaymentStatus(
                 $order
             );
-
-        /*
-        |--------------------------------------------------------------------------
-        | Display Order Status
-        |--------------------------------------------------------------------------
-        |
-        | Refund হলে Admin Orders-এর status
-        | "refunded" দেখাবে।
-        |
-        | Cancel হলে "cancelled" দেখাবে।
-        |
-        | অন্য ক্ষেত্রে actual order_status থাকবে।
-        |
-        */
 
         $displayOrderStatus =
             $order->order_status;
@@ -1921,12 +1957,6 @@ class OrderController extends Controller
             'order_number' =>
                 $order->order_number,
 
-            /*
-            |--------------------------------------------------------------------------
-            | Customer
-            |--------------------------------------------------------------------------
-            */
-
             'customer' => [
 
                 'id' =>
@@ -1945,12 +1975,6 @@ class OrderController extends Controller
                     $notes['address'] ?? null,
             ],
 
-            /*
-            |--------------------------------------------------------------------------
-            | Delivery
-            |--------------------------------------------------------------------------
-            */
-
             'phone' =>
                 $notes['phone'] ?? null,
 
@@ -1962,12 +1986,6 @@ class OrderController extends Controller
 
             'delivery_location' =>
                 $notes['delivery_location'] ?? null,
-
-            /*
-            |--------------------------------------------------------------------------
-            | Technician
-            |--------------------------------------------------------------------------
-            */
 
             'technician' =>
                 $order->technician
@@ -2000,36 +2018,18 @@ class OrderController extends Controller
             'technician_id' =>
                 $order->technician_id,
 
-            /*
-            |--------------------------------------------------------------------------
-            | Order / Payment
-            |--------------------------------------------------------------------------
-            */
-
             'total_amount' =>
                 $order->total_amount,
 
-            /*
-             * This is the display status for Admin Orders.
-             */
             'order_status' =>
                 $displayOrderStatus,
 
-            /*
-             * Actual database order status.
-             */
             'actual_order_status' =>
                 $order->order_status,
 
-            /*
-             * Payment display status.
-             */
             'payment_status' =>
                 $displayPaymentStatus,
 
-            /*
-             * Actual database payment status.
-             */
             'actual_payment_status' =>
                 $order->payment_status,
 
@@ -2055,23 +2055,11 @@ class OrderController extends Controller
                 $notes['customer_notes']
                 ?? null,
 
-            /*
-            |--------------------------------------------------------------------------
-            | Dates
-            |--------------------------------------------------------------------------
-            */
-
             'created_at' =>
                 $order->created_at,
 
             'updated_at' =>
                 $order->updated_at,
-
-            /*
-            |--------------------------------------------------------------------------
-            | Items / Refund
-            |--------------------------------------------------------------------------
-            */
 
             'items' =>
                 $order->items,
@@ -2106,23 +2094,11 @@ class OrderController extends Controller
                 )
             );
 
-        /*
-        |--------------------------------------------------------------------------
-        | Refunded
-        |--------------------------------------------------------------------------
-        */
-
         if (
             $paymentStatus === 'refunded'
         ) {
             return 'refunded';
         }
-
-        /*
-        |--------------------------------------------------------------------------
-        | COD
-        |--------------------------------------------------------------------------
-        */
 
         if (
             $paymentType === 'cod'
@@ -2134,12 +2110,6 @@ class OrderController extends Controller
                 : 'pending'
             );
         }
-
-        /*
-        |--------------------------------------------------------------------------
-        | Online
-        |--------------------------------------------------------------------------
-        */
 
         if (
             $paymentType === 'online'
@@ -2179,12 +2149,6 @@ class OrderController extends Controller
             'order_number' =>
                 $order->order_number,
 
-            /*
-            |--------------------------------------------------------------------------
-            | Customer
-            |--------------------------------------------------------------------------
-            */
-
             'customer' => [
 
                 'id' =>
@@ -2203,12 +2167,6 @@ class OrderController extends Controller
                     $notes['address'] ?? null,
             ],
 
-            /*
-            |--------------------------------------------------------------------------
-            | Delivery
-            |--------------------------------------------------------------------------
-            */
-
             'phone' =>
                 $notes['phone'] ?? null,
 
@@ -2221,23 +2179,11 @@ class OrderController extends Controller
             'delivery_location' =>
                 $notes['delivery_location'] ?? null,
 
-            /*
-            |--------------------------------------------------------------------------
-            | Technician
-            |--------------------------------------------------------------------------
-            */
-
             'technician' =>
                 $order->technician,
 
             'technician_id' =>
                 $order->technician_id,
-
-            /*
-            |--------------------------------------------------------------------------
-            | Payment / Order
-            |--------------------------------------------------------------------------
-            */
 
             'total_amount' =>
                 $order->total_amount,
@@ -2256,12 +2202,6 @@ class OrderController extends Controller
                 $notes['customer_notes']
                 ?? null,
 
-            /*
-            |--------------------------------------------------------------------------
-            | Technician Received
-            |--------------------------------------------------------------------------
-            */
-
             'technician_received' =>
                 $order->technician_received
                 ?? false,
@@ -2269,23 +2209,11 @@ class OrderController extends Controller
             'technician_received_at' =>
                 $order->technician_received_at,
 
-            /*
-            |--------------------------------------------------------------------------
-            | Dates
-            |--------------------------------------------------------------------------
-            */
-
             'created_at' =>
                 $order->created_at,
 
             'updated_at' =>
                 $order->updated_at,
-
-            /*
-            |--------------------------------------------------------------------------
-            | Items
-            |--------------------------------------------------------------------------
-            */
 
             'items' =>
                 $order->items,
@@ -2298,6 +2226,59 @@ class OrderController extends Controller
         }
 
         return $data;
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | CREATE ADMIN NOTIFICATION
+    |--------------------------------------------------------------------------
+    */
+
+    /**
+     * Create notification for Admin panel.
+     */
+    private function createAdminNotification(
+        string $type,
+        string $title,
+        string $message,
+        ?int $orderId = null,
+        ?int $serviceBookingId = null
+    ): void {
+
+        Notification::create([
+
+            'type' =>
+                $type,
+
+            'title' =>
+                $title,
+
+            'message' =>
+                $message,
+
+            /*
+            |--------------------------------------------------------------------------
+            | user_id is NULL because these are
+            | admin-wide notifications.
+            |--------------------------------------------------------------------------
+            */
+
+            'user_id' =>
+                null,
+
+            'order_id' =>
+                $orderId,
+
+            'service_booking_id' =>
+                $serviceBookingId,
+
+            'is_read' =>
+                false,
+
+            'read_at' =>
+                null,
+
+        ]);
     }
 
     /*

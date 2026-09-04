@@ -17,6 +17,7 @@ use App\Http\Controllers\Api\PaymentController;
 use App\Http\Controllers\Api\TechnicianAuthController;
 use App\Http\Controllers\TechnicianController;
 use App\Http\Controllers\Api\DashboardController;
+use App\Http\Controllers\Api\NotificationController;
 
 
 // =========================================================
@@ -201,12 +202,38 @@ Route::get(
 Route::middleware('auth:sanctum')->group(function () {
 
     // =====================================================
+    // Admin Dashboard
+    // =====================================================
+
+    Route::get(
+        '/admin/dashboard',
+        [DashboardController::class, 'index']
+    );
+
+
+    // =====================================================
+    // Admin Notifications
+    // =====================================================
+
+    Route::get(
+        '/admin/notifications',
+        [NotificationController::class, 'index']
+    );
+
+    Route::patch(
+        '/admin/notifications/{id}/read',
+        [NotificationController::class, 'markAsRead']
+    );
+
+    Route::patch(
+        '/admin/notifications/read-all',
+        [NotificationController::class, 'markAllAsRead']
+    );
+
+
+    // =====================================================
     // Logout
     // =====================================================
-Route::get(
-    '/admin/dashboard',
-    [DashboardController::class, 'index']
-);
 
     Route::post(
         '/logout',
@@ -231,9 +258,14 @@ Route::get(
     Route::get(
         '/user',
         function (Request $request) {
+
             return response()->json([
+
                 'success' => true,
-                'user' => $request->user(),
+
+                'user' =>
+                    $request->user(),
+
             ]);
         }
     );
@@ -295,11 +327,6 @@ Route::get(
 
 
     // Technician Received
-    //
-    // IMPORTANT:
-    // Controller method is technicianReceivedTask
-    // NOT technicianReceived
-    //
     Route::patch(
         '/technician/orders/{id}/received',
         [OrderController::class, 'technicianReceivedTask']
@@ -480,9 +507,17 @@ Route::get(
     // Technician Service Bookings
     // =====================================================
 
+    // View Assigned Service Requests
     Route::get(
         '/technician/service-bookings',
         [ServiceBookingController::class, 'technicianIndex']
+    );
+
+
+    // Technician Update Service Request Status
+    Route::patch(
+        '/technician/service-bookings/{id}/status',
+        [ServiceBookingController::class, 'technicianUpdateStatus']
     );
 
 });
