@@ -230,7 +230,19 @@ Route::middleware('auth:sanctum')->group(function () {
         [NotificationController::class, 'markAllAsRead']
     );
 
+// =====================================================
+// Customer Notifications
+// =====================================================
 
+Route::get(
+    '/notifications',
+    [NotificationController::class, 'customerIndex']
+);
+
+Route::patch(
+    '/notifications/{id}/read',
+    [NotificationController::class, 'customerMarkAsRead']
+);
     // =====================================================
     // Logout
     // =====================================================

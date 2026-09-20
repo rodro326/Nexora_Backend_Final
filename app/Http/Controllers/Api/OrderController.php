@@ -16,14 +16,12 @@ use Illuminate\Support\Str;
 class OrderController extends Controller
 {
     /*
-    |--------------------------------------------------------------------------
+
     | CUSTOMER ORDERS
-    |--------------------------------------------------------------------------
+
     */
 
-    /**
-     * Display customer's active orders.
-     */
+   
     public function index(Request $request)
     {
         $orders = Order::with([
@@ -50,9 +48,9 @@ class OrderController extends Controller
     }
 
     /*
-    |--------------------------------------------------------------------------
+
     | STORE ORDER
-    |--------------------------------------------------------------------------
+
     */
 
     /**
@@ -138,9 +136,8 @@ class OrderController extends Controller
             ) {
 
                 /*
-                |--------------------------------------------------------------------------
                 | Generate Unique Order Number
-                |--------------------------------------------------------------------------
+
                 */
 
                 do {
@@ -159,9 +156,9 @@ class OrderController extends Controller
                 );
 
                 /*
-                |--------------------------------------------------------------------------
+
                 | Store Delivery / Payment Information
-                |--------------------------------------------------------------------------
+
                 */
 
                 $notes = [
@@ -184,9 +181,9 @@ class OrderController extends Controller
                 ];
 
                 /*
-                |--------------------------------------------------------------------------
+
                 | Create Order
-                |--------------------------------------------------------------------------
+
                 */
 
                 $order = Order::create([
@@ -216,7 +213,7 @@ class OrderController extends Controller
                 /*
                 |--------------------------------------------------------------------------
                 | Create Order Items + Deduct Stock
-                |--------------------------------------------------------------------------
+
                 */
 
                 foreach (
@@ -283,9 +280,9 @@ class OrderController extends Controller
             });
 
             /*
-            |--------------------------------------------------------------------------
+
             | ADMIN NOTIFICATION - NEW ORDER
-            |--------------------------------------------------------------------------
+
             */
 
             $customerName =
@@ -328,9 +325,9 @@ class OrderController extends Controller
     }
 
     /*
-    |--------------------------------------------------------------------------
+
     | CUSTOMER SINGLE ORDER
-    |--------------------------------------------------------------------------
+
     */
 
     /**
@@ -359,9 +356,9 @@ class OrderController extends Controller
     }
 
     /*
-    |--------------------------------------------------------------------------
+
     | ADMIN ORDERS
-    |--------------------------------------------------------------------------
+
     */
 
     /**
@@ -439,9 +436,9 @@ class OrderController extends Controller
     }
 
     /*
-    |--------------------------------------------------------------------------
+
     | ADMIN TECHNICIAN ASSIGNMENT
-    |--------------------------------------------------------------------------
+
     */
 
     /**
@@ -499,9 +496,9 @@ class OrderController extends Controller
         ]);
 
         /*
-        |--------------------------------------------------------------------------
+
         | ADMIN NOTIFICATION - TECHNICIAN ASSIGNED
-        |--------------------------------------------------------------------------
+
         */
 
         $this->createAdminNotification(
@@ -530,9 +527,9 @@ class OrderController extends Controller
     }
 
     /*
-    |--------------------------------------------------------------------------
+
     | TECHNICIAN ASSIGNMENTS
-    |--------------------------------------------------------------------------
+
     */
 
     /**
@@ -745,7 +742,7 @@ class OrderController extends Controller
     /*
     |--------------------------------------------------------------------------
     | TECHNICIAN ORDER WORKFLOW
-    |--------------------------------------------------------------------------
+
     */
 
     /**
@@ -877,9 +874,9 @@ class OrderController extends Controller
         ]);
 
         /*
-        |--------------------------------------------------------------------------
+
         | ADMIN NOTIFICATION - TECHNICIAN STATUS
-        |--------------------------------------------------------------------------
+
         */
 
         $statusLabel =
@@ -922,9 +919,9 @@ class OrderController extends Controller
     }
 
     /*
-    |--------------------------------------------------------------------------
+
     | TECHNICIAN RECEIVED TASK
-    |--------------------------------------------------------------------------
+
     */
 
     /**
@@ -1003,9 +1000,9 @@ class OrderController extends Controller
         ]);
 
         /*
-        |--------------------------------------------------------------------------
+
         | ADMIN NOTIFICATION - TASK RECEIVED
-        |--------------------------------------------------------------------------
+
         */
 
         $this->createAdminNotification(
@@ -1042,9 +1039,9 @@ class OrderController extends Controller
     }
 
     /*
-    |--------------------------------------------------------------------------
+
     | ADMIN PAYMENT
-    |--------------------------------------------------------------------------
+
     */
 
     /**
@@ -1113,9 +1110,9 @@ class OrderController extends Controller
         }
 
         /*
-        |--------------------------------------------------------------------------
+
         | Mark Admin Received
-        |--------------------------------------------------------------------------
+
         */
 
         $notes['admin_received'] =
@@ -1138,9 +1135,9 @@ class OrderController extends Controller
         ]);
 
         /*
-        |--------------------------------------------------------------------------
+
         | ADMIN NOTIFICATION - PAYMENT RECEIVED
-        |--------------------------------------------------------------------------
+
         */
 
         $this->createAdminNotification(
@@ -1173,9 +1170,9 @@ class OrderController extends Controller
     }
 
     /*
-    |--------------------------------------------------------------------------
+
     | CUSTOMER ORDER UPDATE
-    |--------------------------------------------------------------------------
+
     */
 
     /**
@@ -1236,9 +1233,9 @@ class OrderController extends Controller
     }
 
     /*
-    |--------------------------------------------------------------------------
+
     | DELETE CUSTOMER ORDER
-    |--------------------------------------------------------------------------
+
     */
 
     /**
@@ -1287,9 +1284,9 @@ class OrderController extends Controller
     }
 
     /*
-    |--------------------------------------------------------------------------
+
     | COD CANCELLATION
-    |--------------------------------------------------------------------------
+
     */
 
     /**
@@ -1407,9 +1404,9 @@ class OrderController extends Controller
         ]);
 
         /*
-        |--------------------------------------------------------------------------
+
         | ADMIN NOTIFICATION - ORDER CANCELLED
-        |--------------------------------------------------------------------------
+
         */
 
         $this->createAdminNotification(
@@ -1446,14 +1443,12 @@ class OrderController extends Controller
     }
 
     /*
-    |--------------------------------------------------------------------------
+
     | ONLINE REFUND
-    |--------------------------------------------------------------------------
+
     */
 
-    /**
-     * Customer: Request online payment refund.
-     */
+  
     public function refund(
         Request $request,
         string $id
@@ -1614,9 +1609,9 @@ class OrderController extends Controller
             ]);
 
         /*
-        |--------------------------------------------------------------------------
+
         | ADMIN NOTIFICATION - REFUND REQUEST
-        |--------------------------------------------------------------------------
+
         */
 
         $customerName =
@@ -1652,14 +1647,12 @@ class OrderController extends Controller
     }
 
     /*
-    |--------------------------------------------------------------------------
+
     | ADMIN ORDER STATUS
-    |--------------------------------------------------------------------------
+
     */
 
-    /**
-     * Admin: Update order status.
-     */
+   
     public function adminUpdateStatus(
         Request $request,
         string $id
@@ -1697,9 +1690,9 @@ class OrderController extends Controller
         ]);
 
         /*
-        |--------------------------------------------------------------------------
+
         | ADMIN NOTIFICATION - ADMIN STATUS UPDATE
-        |--------------------------------------------------------------------------
+
         */
 
         if ($oldStatus !== $newStatus) {
@@ -1740,15 +1733,12 @@ class OrderController extends Controller
     }
 
     /*
-    |--------------------------------------------------------------------------
+  
     | ADMIN ORDER FILTER LOGIC
-    |--------------------------------------------------------------------------
+
     */
 
-    /**
-     * Decide whether an order should appear
-     * in Admin Orders table.
-     */
+   
     private function shouldShowInAdminOrders(
         Order $order
     ): bool {
@@ -1796,9 +1786,9 @@ class OrderController extends Controller
     }
 
     /*
-    |--------------------------------------------------------------------------
+
     | PAYMENT TYPE
-    |--------------------------------------------------------------------------
+
     */
 
     private function getPaymentType(
@@ -1868,9 +1858,9 @@ class OrderController extends Controller
     }
 
     /*
-    |--------------------------------------------------------------------------
+
     | ADMIN RECEIVED CHECK
-    |--------------------------------------------------------------------------
+
     */
 
     private function isAdminReceived(
@@ -1897,9 +1887,9 @@ class OrderController extends Controller
     }
 
     /*
-    |--------------------------------------------------------------------------
+
     | FORMAT ADMIN ORDER
-    |--------------------------------------------------------------------------
+
     */
 
     private function formatAdminOrder(
@@ -2070,9 +2060,9 @@ class OrderController extends Controller
     }
 
     /*
-    |--------------------------------------------------------------------------
+
     | ADMIN PAYMENT STATUS
-    |--------------------------------------------------------------------------
+
     */
 
     private function getAdminPaymentStatus(
@@ -2126,9 +2116,9 @@ class OrderController extends Controller
     }
 
     /*
-    |--------------------------------------------------------------------------
+
     | FORMAT TECHNICIAN ORDER
-    |--------------------------------------------------------------------------
+
     */
 
     private function formatTechnicianOrder(
@@ -2234,9 +2224,7 @@ class OrderController extends Controller
     |--------------------------------------------------------------------------
     */
 
-    /**
-     * Create notification for Admin panel.
-     */
+   
     private function createAdminNotification(
         string $type,
         string $title,
@@ -2255,13 +2243,6 @@ class OrderController extends Controller
 
             'message' =>
                 $message,
-
-            /*
-            |--------------------------------------------------------------------------
-            | user_id is NULL because these are
-            | admin-wide notifications.
-            |--------------------------------------------------------------------------
-            */
 
             'user_id' =>
                 null,
@@ -2284,7 +2265,6 @@ class OrderController extends Controller
     /*
     |--------------------------------------------------------------------------
     | ADMIN CHECK
-    |--------------------------------------------------------------------------
     */
 
     private function isAdmin(
@@ -2298,9 +2278,7 @@ class OrderController extends Controller
     }
 
     /*
-    |--------------------------------------------------------------------------
     | UNAUTHORIZED
-    |--------------------------------------------------------------------------
     */
 
     private function unauthorizedResponse()
@@ -2316,9 +2294,7 @@ class OrderController extends Controller
     }
 
     /*
-    |--------------------------------------------------------------------------
     | LOGGED-IN TECHNICIAN
-    |--------------------------------------------------------------------------
     */
 
     private function getLoggedInTechnician(
@@ -2339,9 +2315,7 @@ class OrderController extends Controller
     }
 
     /*
-    |--------------------------------------------------------------------------
     | DECODE NOTES
-    |--------------------------------------------------------------------------
     */
 
     private function decodeNotes(

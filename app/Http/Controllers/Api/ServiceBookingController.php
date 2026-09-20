@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\ServiceBooking;
 use App\Models\Technician;
+use App\Models\Notification;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 
@@ -783,6 +784,37 @@ class ServiceBookingController extends Controller
 
             'booking_status' =>
                 'assigned',
+        ]);
+
+        // ---------------------------------------------------------
+        // Customer Notification
+        // ---------------------------------------------------------
+
+        $customerId =
+            (int) $booking->customer_id;
+
+        Notification::create([
+            'type' =>
+                'service_assigned',
+
+            'title' =>
+                'Technician Assigned',
+
+            'message' =>
+                'A technician has been assigned to your service request #' .
+                $booking->booking_number . '.',
+
+            'user_id' =>
+                $customerId,
+
+            'service_booking_id' =>
+                $booking->id,
+
+            'is_read' =>
+                false,
+
+            'read_at' =>
+                null,
         ]);
 
         return response()->json([
