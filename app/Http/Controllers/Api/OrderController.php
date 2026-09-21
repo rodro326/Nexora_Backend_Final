@@ -136,29 +136,32 @@ class OrderController extends Controller
             ) {
 
                 /*
-                | Generate Unique Order Number
-
+                |--------------------------------------------------------------------------
+                | Generate Sequential Unique Order Number
+                |--------------------------------------------------------------------------
                 */
 
-                do {
+                $lastOrder = Order::orderBy('id', 'desc')->first();
 
-                    $orderNumber =
-                        'MOLLA-' .
-                        strtoupper(
-                            Str::random(8)
-                        );
+                $nextNumber = $lastOrder
+                    ? max(
+                        100001,
+                        (
+                            (int) str_replace(
+                                'MOLLA-',
+                                '',
+                                $lastOrder->order_number
+                            )
+                        ) + 1
+                    )
+                    : 100001;
 
-                } while (
-                    Order::where(
-                        'order_number',
-                        $orderNumber
-                    )->exists()
-                );
+                $orderNumber = 'MOLLA-' . $nextNumber;
 
                 /*
-
+                |--------------------------------------------------------------------------
                 | Store Delivery / Payment Information
-
+                |--------------------------------------------------------------------------
                 */
 
                 $notes = [
@@ -181,9 +184,9 @@ class OrderController extends Controller
                 ];
 
                 /*
-
+                |--------------------------------------------------------------------------
                 | Create Order
-
+                |--------------------------------------------------------------------------
                 */
 
                 $order = Order::create([
@@ -212,8 +215,12 @@ class OrderController extends Controller
 
                 /*
                 |--------------------------------------------------------------------------
-                | Create Order Items + Deduct Stock
-
+                | Create Order Items
+                |--------------------------------------------------------------------------
+                |
+                | Stock is NOT deducted here.
+                | Stock will be deducted only when admin confirms the order.
+                |
                 */
 
                 foreach (
@@ -235,18 +242,6 @@ class OrderController extends Controller
                         );
                     }
 
-                    if (
-                        $product->stock <
-                        $item['quantity']
-                    ) {
-
-                        throw new \Exception(
-                            "Insufficient stock for {$product->name}. " .
-                            "Available: {$product->stock}, " .
-                            "Requested: {$item['quantity']}."
-                        );
-                    }
-
                     OrderItem::create([
 
                         'order_id' =>
@@ -264,11 +259,6 @@ class OrderController extends Controller
                         'subtotal' =>
                             $item['subtotal'],
                     ]);
-
-                    $product->decrement(
-                        'stock',
-                        $item['quantity']
-                    );
                 }
 
                 return $order->load([
@@ -280,9 +270,9 @@ class OrderController extends Controller
             });
 
             /*
-
+            |--------------------------------------------------------------------------
             | ADMIN NOTIFICATION - NEW ORDER
-
+            |--------------------------------------------------------------------------
             */
 
             $customerName =
@@ -496,9 +486,9 @@ class OrderController extends Controller
         ]);
 
         /*
-
+        |--------------------------------------------------------------------------
         | ADMIN NOTIFICATION - TECHNICIAN ASSIGNED
-
+        |--------------------------------------------------------------------------
         */
 
         $this->createAdminNotification(
@@ -742,7 +732,7 @@ class OrderController extends Controller
     /*
     |--------------------------------------------------------------------------
     | TECHNICIAN ORDER WORKFLOW
-
+    |--------------------------------------------------------------------------
     */
 
     /**
@@ -874,9 +864,9 @@ class OrderController extends Controller
         ]);
 
         /*
-
+        |--------------------------------------------------------------------------
         | ADMIN NOTIFICATION - TECHNICIAN STATUS
-
+        |--------------------------------------------------------------------------
         */
 
         $statusLabel =
@@ -1000,9 +990,9 @@ class OrderController extends Controller
         ]);
 
         /*
-
+        |--------------------------------------------------------------------------
         | ADMIN NOTIFICATION - TASK RECEIVED
-
+        |--------------------------------------------------------------------------
         */
 
         $this->createAdminNotification(
@@ -1110,9 +1100,9 @@ class OrderController extends Controller
         }
 
         /*
-
+        |--------------------------------------------------------------------------
         | Mark Admin Received
-
+        |--------------------------------------------------------------------------
         */
 
         $notes['admin_received'] =
@@ -1135,9 +1125,9 @@ class OrderController extends Controller
         ]);
 
         /*
-
+        |--------------------------------------------------------------------------
         | ADMIN NOTIFICATION - PAYMENT RECEIVED
-
+        |--------------------------------------------------------------------------
         */
 
         $this->createAdminNotification(
@@ -1404,9 +1394,9 @@ class OrderController extends Controller
         ]);
 
         /*
-
+        |--------------------------------------------------------------------------
         | ADMIN NOTIFICATION - ORDER CANCELLED
-
+        |--------------------------------------------------------------------------
         */
 
         $this->createAdminNotification(
@@ -1609,9 +1599,9 @@ class OrderController extends Controller
             ]);
 
         /*
-
+        |--------------------------------------------------------------------------
         | ADMIN NOTIFICATION - REFUND REQUEST
-
+        |--------------------------------------------------------------------------
         */
 
         $customerName =
@@ -1673,63 +1663,154 @@ class OrderController extends Controller
 
         ]);
 
-        $order =
-            Order::findOrFail($id);
+        try {
 
-        $oldStatus =
-            $order->order_status;
+            $result = DB::transaction(function () use (
+                $validated,
+                $id
+            ) {
 
-        $newStatus =
-            $validated['status'];
+                $order =
+                    Order::with('items')
+                        ->lockForUpdate()
+                        ->findOrFail($id);
 
-        $order->update([
+                $oldStatus =
+                    $order->order_status;
 
-            'order_status' =>
-                $newStatus,
+                $newStatus =
+                    $validated['status'];
 
-        ]);
+                /*
+                |--------------------------------------------------------------------------
+                | DEDUCT PRODUCT STOCK ONLY WHEN ORDER IS CONFIRMED
+                |--------------------------------------------------------------------------
+                |
+                | Stock is deducted only once:
+                |
+                | pending -> confirmed
+                |
+                | If the order is already confirmed, stock will not be
+                | deducted again.
+                |
+                */
 
-        /*
+                if (
+                    $oldStatus !== 'confirmed' &&
+                    $newStatus === 'confirmed'
+                ) {
 
-        | ADMIN NOTIFICATION - ADMIN STATUS UPDATE
+                    foreach ($order->items as $orderItem) {
 
-        */
+                        $product = Product::where(
+                            'id',
+                            $orderItem->product_id
+                        )
+                            ->lockForUpdate()
+                            ->first();
 
-        if ($oldStatus !== $newStatus) {
+                        if (!$product) {
 
-            $statusLabel =
-                ucfirst(
-                    str_replace(
-                        '_',
-                        ' ',
-                        $newStatus
-                    )
+                            throw new \Exception(
+                                "Product #{$orderItem->product_id} not found."
+                            );
+                        }
+
+                        if (
+                            $product->stock <
+                            $orderItem->quantity
+                        ) {
+
+                            throw new \Exception(
+                                "Insufficient stock for {$product->name}. " .
+                                "Available: {$product->stock}, " .
+                                "Requested: {$orderItem->quantity}."
+                            );
+                        }
+
+                        $product->decrement(
+                            'stock',
+                            $orderItem->quantity
+                        );
+                    }
+                }
+
+                $order->update([
+
+                    'order_status' =>
+                        $newStatus,
+
+                ]);
+
+                return [
+                    'order' => $order,
+                    'old_status' => $oldStatus,
+                    'new_status' => $newStatus,
+                ];
+            });
+
+            $order =
+                $result['order'];
+
+            $oldStatus =
+                $result['old_status'];
+
+            $newStatus =
+                $result['new_status'];
+
+            /*
+            |--------------------------------------------------------------------------
+            | ADMIN NOTIFICATION - ADMIN STATUS UPDATE
+            |--------------------------------------------------------------------------
+            */
+
+            if ($oldStatus !== $newStatus) {
+
+                $statusLabel =
+                    ucfirst(
+                        str_replace(
+                            '_',
+                            ' ',
+                            $newStatus
+                        )
+                    );
+
+                $this->createAdminNotification(
+                    'admin_order_status',
+                    'Order Status Updated',
+                    "Order {$order->order_number} status changed to {$statusLabel}.",
+                    $order->id
                 );
+            }
 
-            $this->createAdminNotification(
-                'admin_order_status',
-                'Order Status Updated',
-                "Order {$order->order_number} status changed to {$statusLabel}.",
-                $order->id
-            );
+            return response()->json([
+
+                'success' => true,
+
+                'message' =>
+                    'Order status updated successfully.',
+
+                'order' =>
+                    $order->load([
+                        'customer',
+                        'items.product',
+                        'refundRequest',
+                        'technician',
+                    ]),
+
+            ]);
+
+        } catch (\Throwable $e) {
+
+            return response()->json([
+
+                'success' => false,
+
+                'message' =>
+                    $e->getMessage(),
+
+            ], 422);
         }
-
-        return response()->json([
-
-            'success' => true,
-
-            'message' =>
-                'Order status updated successfully.',
-
-            'order' =>
-                $order->load([
-                    'customer',
-                    'items.product',
-                    'refundRequest',
-                    'technician',
-                ]),
-
-        ]);
     }
 
     /*
@@ -1992,7 +2073,7 @@ class OrderController extends Controller
 
                         'phone' =>
                             $order->technician->phone,
-
+ 
                         'specialization' =>
                             $order->technician->specialization,
 
@@ -2265,6 +2346,7 @@ class OrderController extends Controller
     /*
     |--------------------------------------------------------------------------
     | ADMIN CHECK
+    |--------------------------------------------------------------------------
     */
 
     private function isAdmin(

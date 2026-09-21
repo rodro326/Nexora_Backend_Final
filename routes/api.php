@@ -18,6 +18,7 @@ use App\Http\Controllers\Api\TechnicianAuthController;
 use App\Http\Controllers\TechnicianController;
 use App\Http\Controllers\Api\DashboardController;
 use App\Http\Controllers\Api\NotificationController;
+use App\Http\Controllers\Api\SSLCommerzController;
 
 
 // =========================================================
@@ -196,10 +197,40 @@ Route::get(
 
 
 // =========================================================
+// SSL COMMERZ CALLBACKS
+// =========================================================
+
+Route::post(
+    '/sslcommerz/success',
+    [SSLCommerzController::class, 'success']
+);
+
+Route::post(
+    '/sslcommerz/fail',
+    [SSLCommerzController::class, 'fail']
+);
+
+Route::post(
+    '/sslcommerz/cancel',
+    [SSLCommerzController::class, 'cancel']
+);
+
+
+// =========================================================
 // Protected Routes
 // =========================================================
 
 Route::middleware('auth:sanctum')->group(function () {
+
+    // =====================================================
+    // SSL COMMERZ PAYMENT INITIATION
+    // =====================================================
+
+    Route::post(
+        '/sslcommerz/initiate',
+        [SSLCommerzController::class, 'initiate']
+    );
+
 
     // =====================================================
     // Admin Dashboard
@@ -230,19 +261,21 @@ Route::middleware('auth:sanctum')->group(function () {
         [NotificationController::class, 'markAllAsRead']
     );
 
-// =====================================================
-// Customer Notifications
-// =====================================================
+    // =====================================================
+    // Customer Notifications
+    // =====================================================
 
-Route::get(
-    '/notifications',
-    [NotificationController::class, 'customerIndex']
-);
+    Route::get(
+        '/notifications',
+        [NotificationController::class, 'customerIndex']
+    );
 
-Route::patch(
-    '/notifications/{id}/read',
-    [NotificationController::class, 'customerMarkAsRead']
-);
+    Route::patch(
+        '/notifications/{id}/read',
+        [NotificationController::class, 'customerMarkAsRead']
+    );
+
+
     // =====================================================
     // Logout
     // =====================================================
