@@ -215,14 +215,7 @@ class PaymentController extends Controller
 
     public function index(Request $request)
     {
-        /*
-         * IMPORTANT:
-         *
-         * Cancelled orders should NOT appear
-         * inside Admin Payments.
-         *
-         * We keep normal orders only.
-         */
+       
         $orders = Order::with('customer')
             ->where(function ($query) {
                 $query->whereNull('order_status')
@@ -314,13 +307,7 @@ class PaymentController extends Controller
                     'amount' =>
                         $amount,
 
-                    /*
-                     * Only received payment amount.
-                     *
-                     * Pending = 0
-                     * Refunded = 0
-                     * Received = actual amount
-                     */
+                  
                     'received_amount' =>
                         $receivedAmount,
 
