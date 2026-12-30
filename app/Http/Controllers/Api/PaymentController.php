@@ -7,9 +7,59 @@ use App\Models\Order;
 use App\Models\RefundRequest;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
 
 class PaymentController extends Controller
 {
+    /**
+     * Send a refund status email. Email failures must never undo the refund update.
+     */
+    private function sendRefundStatusEmail(RefundRequest $refundRequest, string $status): void
+    {
+        $customer = $refundRequest->customer;
+        $order = $refundRequest->order;
+
+        if (!$customer || !$customer->email || !$order) {
+            return;
+        }
+
+        $orderNumber = $order->order_number ?? ('ORD-' . $order->id);
+        $customerName = $customer->name ?? 'Customer';
+        $refundAmount = number_format((float) $refundRequest->refund_amount, 2);
+
+        if ($status === 'approved') {
+            $subject = "Nexora Refund Approved - {$orderNumber}";
+            $statusMessage = 'Your refund request has been approved by Nexora. The refund is not marked as completed yet.';
+        } else {
+            $subject = "Nexora Refund Completed - {$orderNumber}";
+            $statusMessage = 'Your refund has been marked as completed by Nexora.';
+        }
+
+        $emailBody = "Hello {$customerName},\n\n";
+        $emailBody .= $statusMessage . "\n\n";
+        $emailBody .= "Order Number: {$orderNumber}\n";
+        $emailBody .= 'Refund Status: ' . ucfirst($status) . "\n";
+        $emailBody .= "Refund Amount: ৳{$refundAmount}\n";
+
+        if (!empty($refundRequest->admin_note)) {
+            $emailBody .= "Admin Note: {$refundRequest->admin_note}\n";
+        }
+
+        $emailBody .= "\nThank you,\nNexora Team";
+
+        try {
+            Mail::raw($emailBody, function ($message) use ($customer, $subject) {
+                $message->to($customer->email)->subject($subject);
+            });
+        } catch (\Throwable $mailError) {
+            \Log::error('Nexora refund status email failed', [
+                'refund_id' => $refundRequest->id,
+                'status' => $status,
+                'error' => $mailError->getMessage(),
+            ]);
+        }
+    }
+
     /*
     |--------------------------------------------------------------------------
     | PAYMENT METHOD
@@ -103,13 +153,13 @@ class PaymentController extends Controller
             return [];
         }
 
-        $decoded = json_decode(
+        $deCoded = json_deCode(
             $order->notes,
             true
         );
 
-        if (is_array($decoded)) {
-            return $decoded;
+        if (is_array($deCoded)) {
+            return $deCoded;
         }
 
         return [];
@@ -723,6 +773,9 @@ class PaymentController extends Controller
 
         $refundRequest->refresh();
 
+        // Notify the customer after the approval has been saved.
+        $this->sendRefundStatusEmail($refundRequest, 'approved');
+
         return response()->json([
 
             'success' => true,
@@ -925,7 +978,7 @@ class PaymentController extends Controller
                 'paid',
 
             'notes' =>
-                json_encode(
+                json_enCode(
                     $notes,
                     JSON_UNESCAPED_UNICODE
                 ),
@@ -1184,6 +1237,9 @@ class PaymentController extends Controller
         $refundRequest->refresh();
 
         $order->refresh();
+
+        // Notify the customer after the refund status and payment status are saved.
+        $this->sendRefundStatusEmail($refundRequest, 'completed');
 
         return response()->json([
 

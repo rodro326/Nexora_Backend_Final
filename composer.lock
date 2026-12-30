@@ -199,7 +199,7 @@
                 "phpstan/phpstan": "^0.12.42",
                 "phpunit/phpunit": "^7.5 || ^8.5 || ^9.3",
                 "scrutinizer/ocular": "1.6.0",
-                "squizlabs/php_codesniffer": "^3.5",
+                "squizlabs/php_Codesniffer": "^3.5",
                 "vimeo/psalm": "^4.0.0"
             },
             "type": "library",
@@ -294,7 +294,7 @@
                 },
                 {
                     "name": "Roman Borschel",
-                    "email": "roman@code-factory.org"
+                    "email": "roman@Code-factory.org"
                 },
                 {
                     "name": "Benjamin Eberlei",
@@ -384,7 +384,7 @@
                 },
                 {
                     "name": "Roman Borschel",
-                    "email": "roman@code-factory.org"
+                    "email": "roman@Code-factory.org"
                 },
                 {
                     "name": "Johannes Schmitt",
@@ -605,7 +605,7 @@
                     "role": "Developer"
                 }
             ],
-            "description": "A simple library to encode and decode JSON Web Tokens (JWT) in PHP. Should conform to the current spec.",
+            "description": "A simple library to enCode and deCode JSON Web Tokens (JWT) in PHP. Should conform to the current spec.",
             "homepage": "https://github.com/googleapis/php-jwt",
             "keywords": [
                 "jwt",
@@ -638,7 +638,7 @@
             "require-dev": {
                 "phpstan/phpstan": "^2",
                 "phpunit/phpunit": "^9",
-                "squizlabs/php_codesniffer": "^4"
+                "squizlabs/php_Codesniffer": "^4"
             },
             "type": "library",
             "extra": {
@@ -2321,7 +2321,7 @@
                 "elasticsearch/elasticsearch": "Allow sending log messages to an Elasticsearch server via official client",
                 "ext-amqp": "Allow sending log messages to an AMQP server (1.0+ required)",
                 "ext-curl": "Required to send log messages using the IFTTTHandler, the LogglyHandler, the SendGridHandler, the SlackWebhookHandler or the TelegramBotHandler",
-                "ext-mbstring": "Allow to work properly with unicode symbols",
+                "ext-mbstring": "Allow to work properly with uniCode symbols",
                 "ext-mongodb": "Allow sending log messages to a MongoDB server (via driver)",
                 "ext-openssl": "Required to send log messages using SSL",
                 "ext-sockets": "Allow sending log messages to a Syslog server (via UDP driver)",
@@ -2413,7 +2413,7 @@
                 "phpstan/phpstan": "^0.12.99 || ^1.7.14",
                 "phpunit/php-file-iterator": "^2.0.5 || ^3.0.6",
                 "phpunit/phpunit": "^7.5.20 || ^8.5.26 || ^9.5.20",
-                "squizlabs/php_codesniffer": "^3.4"
+                "squizlabs/php_Codesniffer": "^3.4"
             },
             "bin": [
                 "bin/carbon"
@@ -2630,7 +2630,7 @@
                 "password",
                 "slugify",
                 "string",
-                "unicode",
+                "uniCode",
                 "utf-8",
                 "utility",
                 "validation"
@@ -2845,7 +2845,7 @@
                 "GPT-3",
                 "api",
                 "client",
-                "codex",
+                "Codex",
                 "dall-e",
                 "language",
                 "natural",
@@ -2925,11 +2925,11 @@
             "keywords": [
                 "base16",
                 "base32",
-                "base32_decode",
-                "base32_encode",
+                "base32_deCode",
+                "base32_enCode",
                 "base64",
-                "base64_decode",
-                "base64_encode",
+                "base64_deCode",
+                "base64_enCode",
                 "bin2hex",
                 "encoding",
                 "hex",
@@ -3949,7 +3949,7 @@
             "require-dev": {
                 "captainhook/captainhook": "^5.25",
                 "captainhook/plugin-composer": "^5.3",
-                "dealerdirect/phpcodesniffer-composer-installer": "^1.0",
+                "dealerdirect/phpCodesniffer-composer-installer": "^1.0",
                 "ergebnis/composer-normalize": "^2.47",
                 "mockery/mockery": "^1.6",
                 "paragonie/random-lib": "^2",
@@ -3963,7 +3963,7 @@
                 "phpstan/phpstan-phpunit": "^2.0",
                 "phpunit/phpunit": "^9.6",
                 "slevomat/coding-standard": "^8.18",
-                "squizlabs/php_codesniffer": "^3.13"
+                "squizlabs/php_Codesniffer": "^3.13"
             },
             "suggest": {
                 "ext-bcmath": "Enables faster math with arbitrary-precision integers using BCMath.",
@@ -4294,7 +4294,7 @@
                     "homepage": "https://symfony.com/contributors"
                 }
             ],
-            "description": "Provides tools to manage errors and ease debugging PHP code",
+            "description": "Provides tools to manage errors and ease debugging PHP Code",
             "homepage": "https://symfony.com",
             "support": {
                 "source": "https://github.com/symfony/error-handler/tree/v6.4.43"
@@ -5890,13 +5890,13 @@
                     "homepage": "https://symfony.com/contributors"
                 }
             ],
-            "description": "Provides an object-oriented API to strings and deals with bytes, UTF-8 code points and grapheme clusters in a unified way",
+            "description": "Provides an object-oriented API to strings and deals with bytes, UTF-8 Code points and grapheme clusters in a unified way",
             "homepage": "https://symfony.com",
             "keywords": [
                 "grapheme",
                 "i18n",
                 "string",
-                "unicode",
+                "uniCode",
                 "utf-8",
                 "utf8"
             ],
@@ -6519,7 +6519,7 @@
                 "ext-curl": "Required by Faker\\Provider\\Image to download images.",
                 "ext-dom": "Required by Faker\\Provider\\HtmlLorem for generating random HTML.",
                 "ext-iconv": "Required by Faker\\Provider\\ru_RU\\Text::realText() for generating real Russian text.",
-                "ext-mbstring": "Required for multibyte Unicode string functionality."
+                "ext-mbstring": "Required for multibyte UniCode string functionality."
             },
             "type": "library",
             "autoload": {
@@ -6724,7 +6724,7 @@
                     "email": "enunomaduro@gmail.com"
                 }
             ],
-            "description": "An opinionated code formatter for PHP.",
+            "description": "An opinionated Code formatter for PHP.",
             "homepage": "https://laravel.com",
             "keywords": [
                 "dev",
@@ -7161,16 +7161,16 @@
             "time": "2022-02-21T01:04:05+00:00"
         },
         {
-            "name": "phpunit/php-code-coverage",
+            "name": "phpunit/php-Code-coverage",
             "version": "10.1.16",
             "source": {
                 "type": "git",
-                "url": "https://github.com/sebastianbergmann/php-code-coverage.git",
+                "url": "https://github.com/sebastianbergmann/php-Code-coverage.git",
                 "reference": "7e308268858ed6baedc8704a304727d20bc07c77"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/sebastianbergmann/php-code-coverage/zipball/7e308268858ed6baedc8704a304727d20bc07c77",
+                "url": "https://api.github.com/repos/sebastianbergmann/php-Code-coverage/zipball/7e308268858ed6baedc8704a304727d20bc07c77",
                 "reference": "7e308268858ed6baedc8704a304727d20bc07c77",
                 "shasum": ""
             },
@@ -7182,10 +7182,10 @@
                 "php": ">=8.1",
                 "phpunit/php-file-iterator": "^4.1.0",
                 "phpunit/php-text-template": "^3.0.1",
-                "sebastian/code-unit-reverse-lookup": "^3.0.0",
+                "sebastian/Code-unit-reverse-lookup": "^3.0.0",
                 "sebastian/complexity": "^3.2.0",
                 "sebastian/environment": "^6.1.0",
-                "sebastian/lines-of-code": "^2.0.2",
+                "sebastian/lines-of-Code": "^2.0.2",
                 "sebastian/version": "^4.0.1",
                 "theseer/tokenizer": "^1.2.3"
             },
@@ -7218,17 +7218,17 @@
                     "role": "lead"
                 }
             ],
-            "description": "Library that provides collection, processing, and rendering functionality for PHP code coverage information.",
-            "homepage": "https://github.com/sebastianbergmann/php-code-coverage",
+            "description": "Library that provides collection, processing, and rendering functionality for PHP Code coverage information.",
+            "homepage": "https://github.com/sebastianbergmann/php-Code-coverage",
             "keywords": [
                 "coverage",
                 "testing",
                 "xunit"
             ],
             "support": {
-                "issues": "https://github.com/sebastianbergmann/php-code-coverage/issues",
-                "security": "https://github.com/sebastianbergmann/php-code-coverage/security/policy",
-                "source": "https://github.com/sebastianbergmann/php-code-coverage/tree/10.1.16"
+                "issues": "https://github.com/sebastianbergmann/php-Code-coverage/issues",
+                "security": "https://github.com/sebastianbergmann/php-Code-coverage/security/policy",
+                "source": "https://github.com/sebastianbergmann/php-Code-coverage/tree/10.1.16"
             },
             "funding": [
                 {
@@ -7506,13 +7506,13 @@
                 "phar-io/manifest": "^2.0.4",
                 "phar-io/version": "^3.2.1",
                 "php": ">=8.1",
-                "phpunit/php-code-coverage": "^10.1.16",
+                "phpunit/php-Code-coverage": "^10.1.16",
                 "phpunit/php-file-iterator": "^4.1.0",
                 "phpunit/php-invoker": "^4.0.0",
                 "phpunit/php-text-template": "^3.0.1",
                 "phpunit/php-timer": "^6.0.0",
                 "sebastian/cli-parser": "^2.0.1",
-                "sebastian/code-unit": "^2.0.0",
+                "sebastian/Code-unit": "^2.0.0",
                 "sebastian/comparator": "^5.0.5",
                 "sebastian/diff": "^5.1.1",
                 "sebastian/environment": "^6.1.0",
@@ -7632,16 +7632,16 @@
             "time": "2024-03-02T07:12:49+00:00"
         },
         {
-            "name": "sebastian/code-unit",
+            "name": "sebastian/Code-unit",
             "version": "2.0.0",
             "source": {
                 "type": "git",
-                "url": "https://github.com/sebastianbergmann/code-unit.git",
+                "url": "https://github.com/sebastianbergmann/Code-unit.git",
                 "reference": "a81fee9eef0b7a76af11d121767abc44c104e503"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/sebastianbergmann/code-unit/zipball/a81fee9eef0b7a76af11d121767abc44c104e503",
+                "url": "https://api.github.com/repos/sebastianbergmann/Code-unit/zipball/a81fee9eef0b7a76af11d121767abc44c104e503",
                 "reference": "a81fee9eef0b7a76af11d121767abc44c104e503",
                 "shasum": ""
             },
@@ -7673,11 +7673,11 @@
                     "role": "lead"
                 }
             ],
-            "description": "Collection of value objects that represent the PHP code units",
-            "homepage": "https://github.com/sebastianbergmann/code-unit",
+            "description": "Collection of value objects that represent the PHP Code units",
+            "homepage": "https://github.com/sebastianbergmann/Code-unit",
             "support": {
-                "issues": "https://github.com/sebastianbergmann/code-unit/issues",
-                "source": "https://github.com/sebastianbergmann/code-unit/tree/2.0.0"
+                "issues": "https://github.com/sebastianbergmann/Code-unit/issues",
+                "source": "https://github.com/sebastianbergmann/Code-unit/tree/2.0.0"
             },
             "funding": [
                 {
@@ -7688,16 +7688,16 @@
             "time": "2023-02-03T06:58:43+00:00"
         },
         {
-            "name": "sebastian/code-unit-reverse-lookup",
+            "name": "sebastian/Code-unit-reverse-lookup",
             "version": "3.0.0",
             "source": {
                 "type": "git",
-                "url": "https://github.com/sebastianbergmann/code-unit-reverse-lookup.git",
+                "url": "https://github.com/sebastianbergmann/Code-unit-reverse-lookup.git",
                 "reference": "5e3a687f7d8ae33fb362c5c0743794bbb2420a1d"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/sebastianbergmann/code-unit-reverse-lookup/zipball/5e3a687f7d8ae33fb362c5c0743794bbb2420a1d",
+                "url": "https://api.github.com/repos/sebastianbergmann/Code-unit-reverse-lookup/zipball/5e3a687f7d8ae33fb362c5c0743794bbb2420a1d",
                 "reference": "5e3a687f7d8ae33fb362c5c0743794bbb2420a1d",
                 "shasum": ""
             },
@@ -7728,11 +7728,11 @@
                     "email": "sebastian@phpunit.de"
                 }
             ],
-            "description": "Looks up which function or method a line of code belongs to",
-            "homepage": "https://github.com/sebastianbergmann/code-unit-reverse-lookup/",
+            "description": "Looks up which function or method a line of Code belongs to",
+            "homepage": "https://github.com/sebastianbergmann/Code-unit-reverse-lookup/",
             "support": {
-                "issues": "https://github.com/sebastianbergmann/code-unit-reverse-lookup/issues",
-                "source": "https://github.com/sebastianbergmann/code-unit-reverse-lookup/tree/3.0.0"
+                "issues": "https://github.com/sebastianbergmann/Code-unit-reverse-lookup/issues",
+                "source": "https://github.com/sebastianbergmann/Code-unit-reverse-lookup/tree/3.0.0"
             },
             "funding": [
                 {
@@ -7874,7 +7874,7 @@
                     "role": "lead"
                 }
             ],
-            "description": "Library for calculating the complexity of PHP code units",
+            "description": "Library for calculating the complexity of PHP Code units",
             "homepage": "https://github.com/sebastianbergmann/complexity",
             "support": {
                 "issues": "https://github.com/sebastianbergmann/complexity/issues",
@@ -8173,16 +8173,16 @@
             "time": "2024-03-02T07:19:19+00:00"
         },
         {
-            "name": "sebastian/lines-of-code",
+            "name": "sebastian/lines-of-Code",
             "version": "2.0.2",
             "source": {
                 "type": "git",
-                "url": "https://github.com/sebastianbergmann/lines-of-code.git",
+                "url": "https://github.com/sebastianbergmann/lines-of-Code.git",
                 "reference": "856e7f6a75a84e339195d48c556f23be2ebf75d0"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/sebastianbergmann/lines-of-code/zipball/856e7f6a75a84e339195d48c556f23be2ebf75d0",
+                "url": "https://api.github.com/repos/sebastianbergmann/lines-of-Code/zipball/856e7f6a75a84e339195d48c556f23be2ebf75d0",
                 "reference": "856e7f6a75a84e339195d48c556f23be2ebf75d0",
                 "shasum": ""
             },
@@ -8215,12 +8215,12 @@
                     "role": "lead"
                 }
             ],
-            "description": "Library for counting the lines of code in PHP source code",
-            "homepage": "https://github.com/sebastianbergmann/lines-of-code",
+            "description": "Library for counting the lines of Code in PHP source Code",
+            "homepage": "https://github.com/sebastianbergmann/lines-of-Code",
             "support": {
-                "issues": "https://github.com/sebastianbergmann/lines-of-code/issues",
-                "security": "https://github.com/sebastianbergmann/lines-of-code/security/policy",
-                "source": "https://github.com/sebastianbergmann/lines-of-code/tree/2.0.2"
+                "issues": "https://github.com/sebastianbergmann/lines-of-Code/issues",
+                "security": "https://github.com/sebastianbergmann/lines-of-Code/security/policy",
+                "source": "https://github.com/sebastianbergmann/lines-of-Code/tree/2.0.2"
             },
             "funding": [
                 {
@@ -9024,7 +9024,7 @@
                     "role": "Developer"
                 }
             ],
-            "description": "A small library for converting tokenized PHP source code into XML and potentially other formats",
+            "description": "A small library for converting tokenized PHP source Code into XML and potentially other formats",
             "support": {
                 "issues": "https://github.com/theseer/tokenizer/issues",
                 "source": "https://github.com/theseer/tokenizer/tree/1.3.1"

@@ -111,7 +111,7 @@ svg:not(:root).svg-inline--fa {
   overflow: hidden;
   padding: .25em;
   right: 0;
-  text-overflow: ellipsis;
+  text-overflow: ellMobileis;
   top: 0;
   -webkit-transform: scale(0.25);
           transform: scale(0.25);

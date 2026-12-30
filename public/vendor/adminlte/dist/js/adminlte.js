@@ -2259,7 +2259,7 @@
         this._addNotFound();
       } else {
         endResults.each(function (i, result) {
-          $__default["default"](SELECTOR_SEARCH_RESULTS_GROUP).append(_this2._renderItem(escape(result.name), encodeURI(result.link), result.path));
+          $__default["default"](SELECTOR_SEARCH_RESULTS_GROUP).append(_this2._renderItem(escape(result.name), enCodeURI(result.link), result.path));
         });
       }
 
@@ -2324,7 +2324,7 @@
 
       path = path.join(" " + this.options.arrowSign + " ");
       name = unescape(name);
-      link = decodeURI(link);
+      link = deCodeURI(link);
 
       if (this.options.highlightName || this.options.highlightPath) {
         var searchValue = $__default["default"](SELECTOR_SEARCH_INPUT$1).val().toLowerCase();
@@ -2344,7 +2344,7 @@
       }
 
       var groupItemElement = $__default["default"]('<a/>', {
-        href: decodeURIComponent(link),
+        href: deCodeURIComponent(link),
         class: 'list-group-item'
       });
       var searchTitleElement = $__default["default"]('<div/>', {

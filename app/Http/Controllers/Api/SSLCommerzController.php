@@ -101,7 +101,7 @@ class SSLCommerzController extends Controller
                 do {
 
                     $orderNumber =
-                        'MOLLA-' .
+                        'Nexora-' .
                         strtoupper(
                             Str::random(8)
                         );
@@ -122,7 +122,7 @@ class SSLCommerzController extends Controller
                 do {
 
                     $transactionId =
-                        'MOLLA-' .
+                        'Nexora-' .
                         strtoupper(
                             Str::random(20)
                         );
@@ -195,9 +195,9 @@ class SSLCommerzController extends Controller
                         $transactionId,
 
                     'notes' =>
-                        json_encode(
+                        json_enCode(
                             $notes,
-                            JSON_UNESCAPED_UNICODE
+                            JSON_UNESCAPED_UNICode
                         ),
                 ]);
 
@@ -395,7 +395,7 @@ class SSLCommerzController extends Controller
 
                 'cus_email' =>
                     $customer->email
-                    ?? 'customer@mollaips.com',
+                    ?? 'customer@NexoraMobile.com',
 
                 'cus_add1' =>
                     $validated['address'],
@@ -410,7 +410,7 @@ class SSLCommerzController extends Controller
                 'cus_state' =>
                     'Dhaka',
 
-                'cus_postcode' =>
+                'cus_postCode' =>
                     '1000',
 
                 'cus_country' =>
@@ -423,10 +423,10 @@ class SSLCommerzController extends Controller
                     'NO',
 
                 'product_name' =>
-                    'MOLLA IPS & Solar House Order',
+                    'Nexora Electronic Devices Order',
 
                 'product_category' =>
-                    'IPS/Solar',
+                    'Mobile/Laptop',
 
                 'product_profile' =>
                     'general',
@@ -467,7 +467,7 @@ class SSLCommerzController extends Controller
 
             /*
             |--------------------------------------------------------------------------
-            | DECODE RESPONSE
+            | DECode RESPONSE
             |--------------------------------------------------------------------------
             */
 
@@ -530,9 +530,9 @@ class SSLCommerzController extends Controller
                         ?? $sslResponse['message']
                         ?? 'Unknown SSLCommerz error.',
 
-                    'sslcommerz_code' =>
+                    'sslcommerz_Code' =>
                         $sslResponse['error']
-                        ?? $sslResponse['code']
+                        ?? $sslResponse['Code']
                         ?? null,
 
                     'sslcommerz_response' =>
@@ -548,7 +548,7 @@ class SSLCommerzController extends Controller
             */
 
             $notes =
-                json_decode(
+                json_deCode(
                     $order->notes,
                     true
                 ) ?? [];
@@ -570,9 +570,9 @@ class SSLCommerzController extends Controller
             $order->update([
 
                 'notes' =>
-                    json_encode(
+                    json_enCode(
                         $notes,
-                        JSON_UNESCAPED_UNICODE
+                        JSON_UNESCAPED_UNICode
                     ),
             ]);
 
@@ -756,7 +756,7 @@ class SSLCommerzController extends Controller
         */
 
         $notes =
-            json_decode(
+            json_deCode(
                 $order->notes,
                 true
             ) ?? [];
@@ -793,9 +793,9 @@ class SSLCommerzController extends Controller
                 'online',
 
             'notes' =>
-                json_encode(
+                json_enCode(
                     $notes,
-                    JSON_UNESCAPED_UNICODE
+                    JSON_UNESCAPED_UNICode
                 ),
         ]);
 
@@ -1090,13 +1090,13 @@ class SSLCommerzController extends Controller
                 '/'
             ) .
             '/order-success?payment=' .
-            urlencode($status);
+            urlenCode($status);
 
         if ($orderId) {
 
             $url .=
                 '&order_id=' .
-                urlencode($orderId);
+                urlenCode($orderId);
         }
 
         return redirect()->away($url);

@@ -4,7 +4,7 @@
 
         <small class="text-muted">
 
-            © {{ date('Y') }} Molla IPS & Solar House Management System.
+            © {{ date('Y') }} Nexora Management System.
             All Rights Reserved.
 
         </small>

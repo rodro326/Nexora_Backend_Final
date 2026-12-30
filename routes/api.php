@@ -345,6 +345,12 @@ Route::middleware('auth:sanctum')->group(function () {
         [OrderController::class, 'adminUpdateStatus']
     );
 
+    // Sales Report
+    Route::get(
+        '/admin/sales-report',
+        [DashboardController::class, 'salesReport']
+    );
+
 
     // =====================================================
     // Technician Orders

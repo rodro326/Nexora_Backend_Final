@@ -61,7 +61,7 @@ public function messages(): array
         'brand_id.exists' => 'Selected brand is invalid.',
 
         'name.required' => 'Product name is required.',
-        'sku' => 'required|string|max:255',
+        'Code' => 'required|string|max:255',
 
         'price.required' => 'Product price is required.',
 

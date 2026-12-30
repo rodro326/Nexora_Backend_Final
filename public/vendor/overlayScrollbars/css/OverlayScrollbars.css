@@ -243,7 +243,7 @@ body.os-dragging * {
     letter-spacing: inherit;
     word-spacing: inherit;
     line-height: inherit;
-    unicode-bidi: inherit;
+    uniCode-bidi: inherit;
     direction: inherit;
     color: inherit;
     cursor: text;

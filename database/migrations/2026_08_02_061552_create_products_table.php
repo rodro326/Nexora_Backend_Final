@@ -27,7 +27,7 @@ return new class extends Migration
 
         $table->string('slug')->unique();
 
-        $table->string('sku')->unique();
+        $table->string('Code')->unique();
         $table->decimal('price', 10, 2);
 
 $table->decimal('discount_price', 10, 2)

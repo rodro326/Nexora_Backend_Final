@@ -2,7 +2,7 @@
 
     <div class="p-3 border-bottom">
         <h4 class="fw-bold text-warning">
-            Molla IPS
+            Nexora Mobile
         </h4>
         <small>Admin Panel</small>
     </div>

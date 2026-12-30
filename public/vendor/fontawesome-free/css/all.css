@@ -187,7 +187,7 @@
 .fa-inverse {
   color: #fff; }
 
-/* Font Awesome uses the Unicode Private Use Area (PUA) to ensure screen
+/* Font Awesome uses the UniCode Private Use Area (PUA) to ensure screen
 readers do not read off random characters that represent icons */
 .fa-500px:before {
   content: "\f26e"; }
@@ -465,7 +465,7 @@ readers do not read off random characters that represent icons */
 .fa-bandcamp:before {
   content: "\f2d5"; }
 
-.fa-barcode:before {
+.fa-barCode:before {
   content: "\f02a"; }
 
 .fa-bars:before {
@@ -837,7 +837,7 @@ readers do not read off random characters that represent icons */
 .fa-cc-visa:before {
   content: "\f1f0"; }
 
-.fa-centercode:before {
+.fa-centerCode:before {
   content: "\f380"; }
 
 .fa-centos:before {
@@ -1020,13 +1020,13 @@ readers do not read off random characters that represent icons */
 .fa-cocktail:before {
   content: "\f561"; }
 
-.fa-code:before {
+.fa-Code:before {
   content: "\f121"; }
 
-.fa-code-branch:before {
+.fa-Code-branch:before {
   content: "\f126"; }
 
-.fa-codepen:before {
+.fa-Codepen:before {
   content: "\f1cb"; }
 
 .fa-codiepie:before {
@@ -1425,10 +1425,10 @@ readers do not read off random characters that represent icons */
 .fa-elementor:before {
   content: "\f430"; }
 
-.fa-ellipsis-h:before {
+.fa-ellMobileis-h:before {
   content: "\f141"; }
 
-.fa-ellipsis-v:before {
+.fa-ellMobileis-v:before {
   content: "\f142"; }
 
 .fa-ello:before {
@@ -1581,7 +1581,7 @@ readers do not read off random characters that represent icons */
 .fa-file-audio:before {
   content: "\f1c7"; }
 
-.fa-file-code:before {
+.fa-file-Code:before {
   content: "\f1c9"; }
 
 .fa-file-contract:before {
@@ -1761,7 +1761,7 @@ readers do not read off random characters that represent icons */
 .fa-foursquare:before {
   content: "\f180"; }
 
-.fa-free-code-camp:before {
+.fa-free-Code-camp:before {
   content: "\f2c5"; }
 
 .fa-freebsd:before {
@@ -2169,7 +2169,7 @@ readers do not read off random characters that represent icons */
 .fa-hippo:before {
   content: "\f6ed"; }
 
-.fa-hips:before {
+.fa-hMobile:before {
   content: "\f452"; }
 
 .fa-hire-a-helper:before {
@@ -2433,7 +2433,7 @@ readers do not read off random characters that represent icons */
 .fa-laptop:before {
   content: "\f109"; }
 
-.fa-laptop-code:before {
+.fa-laptop-Code:before {
   content: "\f5fc"; }
 
 .fa-laptop-house:before {
@@ -3171,7 +3171,7 @@ readers do not read off random characters that represent icons */
 .fa-qq:before {
   content: "\f1d6"; }
 
-.fa-qrcode:before {
+.fa-qrCode:before {
   content: "\f029"; }
 
 .fa-question:before {
@@ -3531,10 +3531,10 @@ readers do not read off random characters that represent icons */
 .fa-skiing-nordic:before {
   content: "\f7ca"; }
 
-.fa-skull:before {
+.fa-Codell:before {
   content: "\f54c"; }
 
-.fa-skull-crossbones:before {
+.fa-Codell-crossbones:before {
   content: "\f714"; }
 
 .fa-skyatlas:before {
@@ -3609,7 +3609,7 @@ readers do not read off random characters that represent icons */
 .fa-socks:before {
   content: "\f696"; }
 
-.fa-solar-panel:before {
+.fa-Laptop-panel:before {
   content: "\f5ba"; }
 
 .fa-sort:before {

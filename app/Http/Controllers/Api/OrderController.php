@@ -12,6 +12,8 @@ use App\Models\Notification;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Support\Facades\Mail;
+
 
 class OrderController extends Controller
 {
@@ -148,7 +150,7 @@ class OrderController extends Controller
                         100001,
                         (
                             (int) str_replace(
-                                'MOLLA-',
+                                'NEXO-',
                                 '',
                                 $lastOrder->order_number
                             )
@@ -156,7 +158,7 @@ class OrderController extends Controller
                     )
                     : 100001;
 
-                $orderNumber = 'MOLLA-' . $nextNumber;
+                $orderNumber = 'NEXO-' . $nextNumber;
 
                 /*
                 |--------------------------------------------------------------------------
@@ -207,9 +209,9 @@ class OrderController extends Controller
                         $validated['payment_status'],
 
                     'notes' =>
-                        json_encode(
+                        json_enCode(
                             $notes,
-                            JSON_UNESCAPED_UNICODE
+                            \JSON_UNESCAPED_UNICODE
                         ),
                 ]);
 
@@ -1049,7 +1051,7 @@ class OrderController extends Controller
             Order::findOrFail($id);
 
         $notes =
-            $this->decodeNotes(
+            $this->deCodeNotes(
                 $order->notes
             );
 
@@ -1117,9 +1119,9 @@ class OrderController extends Controller
                 'paid',
 
             'notes' =>
-                json_encode(
+                json_enCode(
                     $notes,
-                    JSON_UNESCAPED_UNICODE
+                    \JSON_UNESCAPED_UNICODE
                 ),
 
         ]);
@@ -1187,7 +1189,7 @@ class OrderController extends Controller
         ]);
 
         $notes =
-            $this->decodeNotes(
+            $this->deCodeNotes(
                 $order->notes
             );
 
@@ -1197,9 +1199,9 @@ class OrderController extends Controller
         $order->update([
 
             'notes' =>
-                json_encode(
+                json_enCode(
                     $notes,
-                    JSON_UNESCAPED_UNICODE
+                    \JSON_UNESCAPED_UNICODE
                 ),
 
         ]);
@@ -1292,7 +1294,7 @@ class OrderController extends Controller
         )->findOrFail($id);
 
         $notes =
-            $this->decodeNotes(
+            $this->deCodeNotes(
                 $order->notes
             );
 
@@ -1355,7 +1357,7 @@ class OrderController extends Controller
                 ->diffInSeconds(now());
 
         if (
-            $elapsedSeconds > 10800
+            $elapsedSeconds > 86400
         ) {
 
             return response()->json([
@@ -1363,7 +1365,7 @@ class OrderController extends Controller
                 'success' => false,
 
                 'message' =>
-                    'This order is no longer eligible for cancellation. The 3-hour cancellation period has expired.',
+                    'This order is no longer eligible for cancellation. The 24-hour cancellation period has expired.',
 
                 'eligible' =>
                     false,
@@ -1405,6 +1407,35 @@ class OrderController extends Controller
             "Customer cancelled order {$order->order_number}.",
             $order->id
         );
+
+        // Send cancellation email to the customer without affecting cancellation.
+        $order->load('customer');
+        $customer = $order->customer;
+
+        if ($customer && $customer->email) {
+            try {
+                $customerName = $customer->name ?? 'Customer';
+                $orderNumber = $order->order_number ?? ('ORD-' . $order->id);
+
+                $emailBody = "Hello {$customerName},\n\n";
+                $emailBody .= "Your Nexora order has been cancelled successfully.\n\n";
+                $emailBody .= "Order Number: {$orderNumber}\n";
+                $emailBody .= "Order Status: Cancelled\n";
+                $emailBody .= "Cancellation Fine: {$finePercent}% (৳" . number_format($fineAmount, 2) . ")\n\n";
+                $emailBody .= "If you have any questions, please contact Nexora support.\n\n";
+                $emailBody .= "Thank you,\nNexora Team";
+
+                Mail::raw($emailBody, function ($message) use ($customer, $orderNumber) {
+                    $message->to($customer->email)
+                        ->subject("Nexora Order Cancelled - {$orderNumber}");
+                });
+            } catch (\Throwable $mailError) {
+                \Log::error('Nexora order cancellation email failed', [
+                    'order_id' => $order->id,
+                    'error' => $mailError->getMessage(),
+                ]);
+            }
+        }
 
         return response()->json([
 
@@ -1465,7 +1496,7 @@ class OrderController extends Controller
         ]);
 
         $notes =
-            $this->decodeNotes(
+            $this->deCodeNotes(
                 $order->notes
             );
 
@@ -1535,7 +1566,7 @@ class OrderController extends Controller
                 'success' => false,
 
                 'message' =>
-                    'This order is no longer eligible for a refund. The 3-hour refund period has expired.',
+                    'This order is no longer eligible for a refund. The 24-hour refund period has expired.',
 
                 'eligible' =>
                     false,
@@ -1650,131 +1681,91 @@ class OrderController extends Controller
         if (!$this->isAdmin($request)) {
             return $this->unauthorizedResponse();
         }
-
+    
         $validated = $request->validate([
-
             'status' => [
-
                 'required',
-
                 'in:pending,confirmed,processing,assigned,started,completed,cancelled',
-
             ],
-
         ]);
-
+    
         try {
-
+    
             $result = DB::transaction(function () use (
                 $validated,
                 $id
             ) {
-
-                $order =
-                    Order::with('items')
-                        ->lockForUpdate()
-                        ->findOrFail($id);
-
-                $oldStatus =
-                    $order->order_status;
-
-                $newStatus =
-                    $validated['status'];
-
-                /*
-                |--------------------------------------------------------------------------
-                | DEDUCT PRODUCT STOCK ONLY WHEN ORDER IS CONFIRMED
-                |--------------------------------------------------------------------------
-                |
-                | Stock is deducted only once:
-                |
-                | pending -> confirmed
-                |
-                | If the order is already confirmed, stock will not be
-                | deducted again.
-                |
-                */
-
+    
+                $order = Order::with('items')
+                    ->lockForUpdate()
+                    ->findOrFail($id);
+    
+                $oldStatus = $order->order_status;
+                $newStatus = $validated['status'];
+    
+                // Deduct stock only when order is confirmed
+    
                 if (
                     $oldStatus !== 'confirmed' &&
                     $newStatus === 'confirmed'
                 ) {
-
+    
                     foreach ($order->items as $orderItem) {
-
+    
                         $product = Product::where(
                             'id',
                             $orderItem->product_id
                         )
                             ->lockForUpdate()
                             ->first();
-
+    
                         if (!$product) {
-
                             throw new \Exception(
                                 "Product #{$orderItem->product_id} not found."
                             );
                         }
-
+    
                         if (
                             $product->stock <
                             $orderItem->quantity
                         ) {
-
                             throw new \Exception(
                                 "Insufficient stock for {$product->name}. " .
                                 "Available: {$product->stock}, " .
                                 "Requested: {$orderItem->quantity}."
                             );
                         }
-
+    
                         $product->decrement(
                             'stock',
                             $orderItem->quantity
                         );
                     }
                 }
-
+    
                 $order->update([
-
-                    'order_status' =>
-                        $newStatus,
-
+                    'order_status' => $newStatus,
                 ]);
-
+    
                 return [
                     'order' => $order,
                     'old_status' => $oldStatus,
                     'new_status' => $newStatus,
                 ];
             });
-
-            $order =
-                $result['order'];
-
-            $oldStatus =
-                $result['old_status'];
-
-            $newStatus =
-                $result['new_status'];
-
-            /*
-            |--------------------------------------------------------------------------
-            | ADMIN NOTIFICATION - ADMIN STATUS UPDATE
-            |--------------------------------------------------------------------------
-            */
-
+    
+            $order = $result['order'];
+            $oldStatus = $result['old_status'];
+            $newStatus = $result['new_status'];
+    
+            // Admin notification
+    
             if ($oldStatus !== $newStatus) {
-
-                $statusLabel =
-                    ucfirst(
-                        str_replace(
-                            '_',
-                            ' ',
-                            $newStatus
-                        )
-                    );
-
+    
+                $statusLabel = ucfirst(
+                    str_replace('_', ' ', $newStatus)
+                );
+    
                 $this->createAdminNotification(
                     'admin_order_status',
                     'Order Status Updated',
@@ -1782,33 +1773,128 @@ class OrderController extends Controller
                     $order->id
                 );
             }
-
+    
+            // Send Gmail confirmation only once:
+            // pending -> confirmed
+    
+            $emailSent = false;
+            $emailMessage = null;
+    
+            if (
+                $oldStatus === 'pending' &&
+                $newStatus === 'confirmed'
+            ) {
+    
+                $order->load([
+                    'customer',
+                    'items.product',
+                ]);
+    
+                $customer = $order->customer;
+    
+                if ($customer && $customer->email) {
+    
+                    try {
+    
+                        $customerName = $customer->name ?? 'Customer';
+    
+                        $orderNumber = $order->order_number;
+    
+                        $emailBody = "Hello {$customerName},\n\n";
+    
+                        $emailBody .=
+                            "Good news! Your Nexora order has been confirmed.\n\n";
+    
+                        $emailBody .=
+                            "Order Number: {$orderNumber}\n";
+    
+                        $emailBody .=
+                            "Order Status: Confirmed\n\n";
+    
+                        $emailBody .= "Order Details:\n";
+    
+                        foreach ($order->items as $item) {
+    
+                            $productName =
+                                $item->product->name ?? 'Product';
+    
+                            $quantity = $item->quantity;
+    
+                            $price = $item->unit_price ?? 0;
+    
+                            $emailBody .=
+    "{$productName} | Quantity: {$quantity}  | Subtotal: ৳{$item->subtotal}\n";
+                        }
+    
+                        $emailBody .= "\nThank you for shopping with Nexora!";
+    
+                        Mail::raw(
+                            $emailBody,
+                            function ($message) use (
+                                $customer,
+                                $orderNumber
+                            ) {
+    
+                                $message->to($customer->email)
+                                    ->subject(
+                                        "Nexora Order Confirmed - {$orderNumber}"
+                                    );
+                            }
+                        );
+    
+                        $emailSent = true;
+    
+                    } catch (\Throwable $mailError) {
+    
+                        \Log::error(
+                            'Nexora order confirmation email failed',
+                            [
+                                'order_id' => $order->id,
+                                'error' => $mailError->getMessage(),
+                            ]
+                        );
+    
+                        $emailMessage =
+                            'Order confirmed, but email could not be sent.';
+                    }
+    
+                } else {
+    
+                    $emailMessage =
+                        'Order confirmed, but customer email was not found.';
+                }
+            }
+    
             return response()->json([
-
+    
                 'success' => true,
-
-                'message' =>
-                    'Order status updated successfully.',
-
-                'order' =>
-                    $order->load([
-                        'customer',
-                        'items.product',
-                        'refundRequest',
-                        'technician',
-                    ]),
-
+    
+                'message' => $emailSent
+                    ? 'Order confirmed and confirmation email sent successfully.'
+                    : (
+                        $emailMessage ??
+                        'Order status updated successfully.'
+                    ),
+    
+                'email_sent' => $emailSent,
+    
+                'order' => $order->load([
+                    'customer',
+                    'items.product',
+                    'refundRequest',
+                    'technician',
+                ]),
+    
             ]);
-
+    
         } catch (\Throwable $e) {
-
+    
             return response()->json([
-
+    
                 'success' => false,
-
-                'message' =>
-                    $e->getMessage(),
-
+    
+                'message' => $e->getMessage(),
+    
             ], 422);
         }
     }
@@ -1877,7 +1963,7 @@ class OrderController extends Controller
     ): string {
 
         $notes =
-            $this->decodeNotes(
+            $this->deCodeNotes(
                 $order->notes
             );
 
@@ -1949,7 +2035,7 @@ class OrderController extends Controller
     ): bool {
 
         $notes =
-            $this->decodeNotes(
+            $this->deCodeNotes(
                 $order->notes
             );
 
@@ -1978,7 +2064,7 @@ class OrderController extends Controller
     ): array {
 
         $notes =
-            $this->decodeNotes(
+            $this->deCodeNotes(
                 $order->notes
             );
 
@@ -2208,7 +2294,7 @@ class OrderController extends Controller
     ): array {
 
         $notes =
-            $this->decodeNotes(
+            $this->deCodeNotes(
                 $order->notes
             );
 
@@ -2397,10 +2483,10 @@ class OrderController extends Controller
     }
 
     /*
-    | DECODE NOTES
+    | DECode NOTES
     */
 
-    private function decodeNotes(
+    private function deCodeNotes(
         $notes
     ): array {
 
@@ -2416,14 +2502,14 @@ class OrderController extends Controller
             return $notes;
         }
 
-        $decoded =
-            json_decode(
+        $deCoded =
+            json_deCode(
                 $notes,
                 true
             );
 
-        return is_array($decoded)
-            ? $decoded
+        return is_array($deCoded)
+            ? $deCoded
             : [];
     }
 }

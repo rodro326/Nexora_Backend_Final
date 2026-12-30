@@ -15,7 +15,7 @@ class AdminUserSeeder extends Seeder
     {
         User::updateOrCreate(
             [
-                'email' => 'admin@mollaips.com',
+                'email' => 'admin@NexoraMobile.com',
             ],
             [
                 'name' => 'Super Admin',

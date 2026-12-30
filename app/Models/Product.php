@@ -15,7 +15,7 @@ class Product extends Model
         'brand_id',
         'name',
         'slug',
-        'sku',
+        'Code',
         'price',
         'discount_price',
         'stock',

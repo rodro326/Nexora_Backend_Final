@@ -6,130 +6,191 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreProductRequest;
 use App\Models\Product;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\File;
 use Illuminate\Support\Str;
 
 class ProductController extends Controller
-
 {
     /**
-     * Display a listing of the resource.
+     * Display all products.
      */
-    /**
- * Display all products
- */
-public function index(): JsonResponse
-{
-    $products = Product::with(['category', 'brand'])
-        ->latest()
-        ->get();
+    public function index(): JsonResponse
+    {
+        $products = Product::with(['category', 'brand'])
+            ->latest()
+            ->get();
 
-    return response()->json([
-        'success' => true,
-        'message' => 'Products fetched successfully.',
-        'data' => $products,
-    ], 200);
-}
+        return response()->json([
+            'success' => true,
+            'message' => 'Products fetched successfully.',
+            'data' => $products,
+        ], 200);
+    }
 
     /**
-     * Store a newly created resource in storage.
+     * Store a new product.
      */
     public function store(StoreProductRequest $request): JsonResponse
-{
-    $imageName = null;
+    {
+        $imageName = null;
 
-    if ($request->hasFile('image')) {
+        if ($request->hasFile('image')) {
+            $image = $request->file('image');
 
-        $image = $request->file('image');
+            $imageName = time() . '.' . $image->getClientOriginalExtension();
 
-        $imageName = time() . '.' . $image->getClientOriginalExtension();
+            $image->move(public_path('uploads/products'), $imageName);
+        }
 
-        $image->move(public_path('uploads/products'), $imageName);
+        // Get SKU from frontend
+        $productCode = strtoupper(trim($request->input('SKU', '')));
 
-    }
-    $product = Product::create([
+        // Generate a unique code if SKU is empty
+        if (empty($productCode)) {
+            do {
+                $productCode = 'NEXO-' . strtoupper(Str::random(8));
+            } while (Product::where('Code', $productCode)->exists());
+        }
 
-    'category_id' => $request->category_id,
+        $product = Product::create([
+            'category_id' => $request->category_id,
+            'brand_id' => $request->brand_id,
+            'name' => $request->name,
+            'slug' => Str::slug($request->name),
+            'Code' => $productCode,
+            'price' => $request->price,
+            'discount_price' => $request->discount_price,
+            'stock' => $request->stock,
+            'image' => $imageName,
+            'short_description' => $request->short_description,
+            'description' => $request->description,
+            'specification' => $request->specification,
+            'warranty' => $request->warranty,
+            'status' => $request->status,
+            'is_featured' => $request->is_featured,
+            'created_by' => auth()->id(),
+        ]);
 
-    'brand_id' => $request->brand_id,
-
-    'name' => $request->name,
-
-    'slug' => Str::slug($request->name),
-    'sku' => strtoupper($request->sku),
-
-    'price' => $request->price,
-
-    'discount_price' => $request->discount_price,
-
-    'stock' => $request->stock,
-
-    'image' => $imageName,
-
-    'short_description' => $request->short_description,
-
-    'description' => $request->description,
-
-    'specification' => $request->specification,
-    'warranty' => $request->warranty,
-
-    'status' => $request->status,
-
-    'is_featured' => $request->is_featured,
-
-    'created_by' => 1,
-
-]);
-
-    return response()->json([
-    'success' => true,
-    'message' => 'Product created successfully.',
-    'data' => $product,
-], 201);
-}
-
-    /**
-     * Display the specified resource.
-     */
-    /**
- * Display a single product
- */
-public function show(string $id): JsonResponse
-{
-    $product = Product::with(['category', 'brand'])->find($id);
-
-    if (!$product) {
         return response()->json([
-            'success' => false,
-            'message' => 'Product not found.',
-        ], 404);
+            'success' => true,
+            'message' => 'Product created successfully.',
+            'data' => $product,
+        ], 201);
     }
-
-    return response()->json([
-        'success' => true,
-        'message' => 'Product fetched successfully.',
-        'data' => $product,
-    ], 200);
-}
 
     /**
-     * Update the specified resource in storage.
+     * Display a single product.
      */
-   public function update(StoreProductRequest $request, string $id): JsonResponse
-{
-    $product = Product::find($id);
+    public function show(string $id): JsonResponse
+    {
+        $product = Product::with(['category', 'brand'])->find($id);
 
-    if (!$product) {
+        if (!$product) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Product not found.',
+            ], 404);
+        }
+
         return response()->json([
-            'success' => false,
-            'message' => 'Product not found.',
-        ], 404);
+            'success' => true,
+            'message' => 'Product fetched successfully.',
+            'data' => $product,
+        ], 200);
     }
 
-    $imageName = $product->image;
+    /**
+     * Update an existing product.
+     */
+    public function update(StoreProductRequest $request, string $id): JsonResponse
+    {
+        $product = Product::find($id);
 
-    if ($request->hasFile('image')) {
+        if (!$product) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Product not found.',
+            ], 404);
+        }
+
+        $imageName = $product->image;
+
+        if ($request->hasFile('image')) {
+
+            if (
+                $product->image &&
+                file_exists(public_path('uploads/products/' . $product->image))
+            ) {
+                unlink(public_path('uploads/products/' . $product->image));
+            }
+
+            $image = $request->file('image');
+
+            $imageName = time() . '.' . $image->getClientOriginalExtension();
+
+            $image->move(public_path('uploads/products'), $imageName);
+        }
+
+        // Get SKU from frontend.
+        // Keep the existing code if SKU is empty.
+        $productCode = strtoupper(
+            trim($request->input('SKU', $product->Code ?? ''))
+        );
+
+        $product->update([
+            'category_id' => $request->category_id,
+            'brand_id' => $request->brand_id,
+            'name' => $request->name,
+            'slug' => Str::slug($request->name),
+            'Code' => $productCode,
+            'price' => $request->price,
+            'discount_price' => $request->discount_price,
+            'stock' => $request->stock,
+            'image' => $imageName,
+            'short_description' => $request->short_description,
+            'description' => $request->description,
+            'specification' => $request->specification,
+            'warranty' => $request->warranty,
+            'status' => $request->status,
+            'is_featured' => $request->is_featured,
+        ]);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Product updated successfully.',
+            'data' => $product->fresh(['category', 'brand']),
+        ], 200);
+    }
+
+    /**
+     * Get products by category.
+     */
+    public function categoryProducts(string $category): JsonResponse
+    {
+        $products = Product::with(['category', 'brand'])
+            ->where('category_id', $category)
+            ->latest()
+            ->get();
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Category products fetched successfully.',
+            'data' => $products,
+        ], 200);
+    }
+
+    /**
+     * Delete a product.
+     */
+    public function destroy(string $id): JsonResponse
+    {
+        $product = Product::find($id);
+
+        if (!$product) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Product not found.',
+            ], 404);
+        }
 
         if (
             $product->image &&
@@ -138,81 +199,11 @@ public function show(string $id): JsonResponse
             unlink(public_path('uploads/products/' . $product->image));
         }
 
-        $image = $request->file('image');
+        $product->delete();
 
-        $imageName = time() . '.' . $image->getClientOriginalExtension();
-
-        $image->move(public_path('uploads/products'), $imageName);
-    }
-
-    $product->update([
-        'category_id' => $request->category_id,
-        'brand_id' => $request->brand_id,
-        'name' => $request->name,
-        'slug' => Str::slug($request->name),
-
-        'sku' => strtoupper($request->sku),
-
-        'price' => $request->price,
-        'discount_price' => $request->discount_price,
-        'stock' => $request->stock,
-        'image' => $imageName,
-        'short_description' => $request->short_description,
-        'description' => $request->description,
-        'specification' => $request->specification,
-        'warranty' => $request->warranty,
-        'status' => $request->status,
-        'is_featured' => $request->is_featured,
-    ]);
-
-    return response()->json([
-        'success' => true,
-        'message' => 'Product updated successfully.',
-        'data' => $product,
-    ], 200);
-}
-
-    /**
-     * Remove the specified resource from storage.
-     */
-    
-    /**
- * Get products by category
- */
-public function categoryProducts(string $category): JsonResponse
-{
-    $products = Product::with(['category', 'brand'])
-        ->where('category_id', $category)
-        ->latest()
-        ->get();
-
-    return response()->json([
-        'success' => true,
-        'message' => 'Category products fetched successfully.',
-        'data' => $products,
-    ], 200);
-}
-    public function destroy(string $id)
-{
-    $product = Product::find($id);
-
-    if (!$product) {
         return response()->json([
-            'success' => false,
-            'message' => 'Product not found.'
-        ], 404);
+            'success' => true,
+            'message' => 'Product deleted successfully.',
+        ], 200);
     }
-
-    // Delete image if exists
-    if ($product->image && file_exists(public_path('uploads/products/' . $product->image))) {
-        unlink(public_path('uploads/products/' . $product->image));
-    }
-
-    $product->delete();
-
-    return response()->json([
-        'success' => true,
-        'message' => 'Product deleted successfully.'
-    ], 200);
-}
 }

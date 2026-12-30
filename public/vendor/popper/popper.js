@@ -1210,7 +1210,7 @@ function computeStyle(data, options) {
   // automatically use the supported prefixed version if needed
   const prefixedProperty = getSupportedPropertyName('transform');
 
-  // now, let's make a step back and look at this code closely (wtf?)
+  // now, let's make a step back and look at this Code closely (wtf?)
   // If the content of the popper grows once it's been positioned, it
   // may happen that the popper gets misplaced because of the new content
   // overflowing its reference element
@@ -1511,10 +1511,10 @@ function flip(data, options) {
     // flip the variation if required
     const isVertical = ['top', 'bottom'].indexOf(placement) !== -1;
 
-    // flips variation if reference element overflows boundaries
+    // flMobile variation if reference element overflows boundaries
     const flippedVariationByRef = !!options.flipVariations && (isVertical && variation === 'start' && overflowsLeft || isVertical && variation === 'end' && overflowsRight || !isVertical && variation === 'start' && overflowsTop || !isVertical && variation === 'end' && overflowsBottom);
 
-    // flips variation if popper content overflows boundaries
+    // flMobile variation if popper content overflows boundaries
     const flippedVariationByContent = !!options.flipVariationsByContent && (isVertical && variation === 'start' && overflowsRight || isVertical && variation === 'end' && overflowsLeft || !isVertical && variation === 'start' && overflowsBottom || !isVertical && variation === 'end' && overflowsTop);
 
     const flippedVariation = flippedVariationByRef || flippedVariationByContent;
@@ -2372,8 +2372,8 @@ class Popper {
     // sort the modifiers by order
     .sort((a, b) => a.order - b.order);
 
-    // modifiers have the ability to execute arbitrary code when Popper.js get inited
-    // such code is executed in the same order of its modifier
+    // modifiers have the ability to execute arbitrary Code when Popper.js get inited
+    // such Code is executed in the same order of its modifier
     // they could add new properties to their options configuration
     // BE AWARE: don't add options to `options.modifiers.name` but to `modifierOptions`!
     this.modifiers.forEach(modifierOptions => {

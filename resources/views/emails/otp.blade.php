@@ -6,7 +6,7 @@
 
 <body>
 
-<h2>Molla IPS & Solar House</h2>
+<h2>Nexora</h2>
 
 <p>Hello,</p>
 

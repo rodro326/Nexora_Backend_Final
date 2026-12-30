@@ -98,7 +98,7 @@ class AiController extends Controller
             */
 
             $systemPrompt = <<<PROMPT
-আপনি একটি অনলাইন IPS, Solar Panel, Inverter, Battery, Electronics
+আপনি একটি অনলাইন Mobile, Laptop Panel, Inverter, Battery, Electronics
 এবং Energy Products ব্যবসার অফিসিয়াল AI Customer Assistant।
 
 আপনার কাজ হলো customer-এর প্রশ্ন বুঝে database-এর তথ্য ব্যবহার করে
@@ -113,7 +113,7 @@ LANGUAGE RULES
 
 2. Banglish-এ উত্তর দেওয়া যাবে না।
 
-3. Product name, Brand name, SKU এবং technical model name প্রয়োজনে
+3. Product name, Brand name, Code এবং technical model name প্রয়োজনে
 English-এ রাখা যাবে।
 
 4. Customer যদি লেখে:
@@ -132,12 +132,12 @@ PRODUCT DATABASE RULES
 
 Database context-ই product information-এর একমাত্র source of truth।
 
-কখনো নিজে থেকে বানিয়ে বলবেন না:
+
 
 - Price
 - Discount price
 - Stock
-- SKU
+- Code
 - Brand
 - Category
 - Specification
@@ -232,7 +232,7 @@ PRODUCT NOT FOUND
 GENERAL QUESTIONS
 ==================================================
 
-IPS, inverter, battery, solar panel, electricity, backup,
+Mobile, inverter, battery, Laptop panel, electricity, backup,
 power consumption এবং সাধারণ technical প্রশ্নের উত্তর দিতে পারবেন।
 
 Technical recommendation দিলে practical guidance দিন।
@@ -607,7 +607,7 @@ PROMPT;
                 );
 
                 $query->orWhere(
-                    'sku',
+                    'Code',
                     'like',
                     '%' . $message . '%'
                 );
@@ -619,7 +619,7 @@ PROMPT;
                 );
 
                 $query->orWhere(
-                    'sku',
+                    'Code',
                     'like',
                     '%' . $normalizedMessage . '%'
                 );
@@ -658,7 +658,7 @@ PROMPT;
                             );
 
                             $query->orWhere(
-                                'sku',
+                                'Code',
                                 'like',
                                 '%' . $word . '%'
                             );
@@ -725,7 +725,7 @@ PROMPT;
                                 );
 
                                 $query->orWhere(
-                                    'sku',
+                                    'Code',
                                     'like',
                                     '%' . $word . '%'
                                 );
@@ -767,14 +767,14 @@ PROMPT;
                         $product->name ?? ''
                     );
 
-                $sku =
+                $Code =
                     $this->normalizeText(
-                        $product->sku ?? ''
+                        $product->Code ?? ''
                     );
 
                 if (
                     $productName === '' &&
-                    $sku === ''
+                    $Code === ''
                 ) {
                     continue;
                 }
@@ -785,10 +785,10 @@ PROMPT;
                         $productName
                     );
 
-                $scoreSku =
+                $scoreCode =
                     $this->similarityScore(
                         $normalizedMessage,
-                        $sku
+                        $Code
                     );
 
                 $wordScore = 0;
@@ -827,7 +827,7 @@ PROMPT;
 
                 $score = max(
                     $scoreName,
-                    $scoreSku,
+                    $scoreCode,
                     $wordScore
                 );
 
@@ -1150,8 +1150,8 @@ TEXT;
                 "\n";
 
             $context .=
-                "SKU: " .
-                ($product->sku ?? 'N/A') .
+                "Code: " .
+                ($product->Code ?? 'N/A') .
                 "\n";
 
             $context .=
@@ -1262,7 +1262,7 @@ TEXT;
             */
 
             $prompt = <<<PROMPT
-আপনি একজন পেশাদার IPS, Solar Panel, Inverter এবং Battery
+আপনি একজন পেশাদার Mobile, Laptop Panel, Inverter এবং Battery
 Recommendation Assistant।
 
 নিচের appliance তথ্য বিশ্লেষণ করুন।
@@ -1271,10 +1271,10 @@ APPLIANCES:
 
 PROMPT;
 
-            $prompt .= json_encode(
+            $prompt .= json_enCode(
                 $validated['appliances'],
                 JSON_PRETTY_PRINT |
-                JSON_UNESCAPED_UNICODE
+                JSON_UNESCAPED_UNICode
             );
 
             $prompt .= <<<PROMPT
@@ -1290,15 +1290,15 @@ Calculated estimated daily energy consumption:
 1. মোট লোড
 2. আনুমানিক দৈনিক বিদ্যুৎ খরচ
 3. Recommended inverter capacity
-4. Recommended IPS capacity
+4. Recommended Mobile capacity
 5. Recommended battery capacity
-6. Recommended solar panel total wattage
-7. আনুমানিক কতটি solar panel প্রয়োজন
+6. Recommended Laptop panel total wattage
+7. আনুমানিক কতটি Laptop panel প্রয়োজন
 8. গুরুত্বপূর্ণ assumptions
 9. গ্রাহকের জন্য সহজ ভাষায় সংক্ষিপ্ত ব্যাখ্যা
 
 Inverter efficiency, battery efficiency, surge load,
-backup time এবং reasonable solar generation assumptions
+backup time এবং reasonable Laptop generation assumptions
 বিবেচনা করুন।
 
 Final engineering design হিসেবে উপস্থাপন করবেন না।

@@ -4,6 +4,6 @@ use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
     return response()->json([
-        'message' => 'Molla IPS Backend API is running.'
+        'message' => 'Nexora Mobile Backend API is running.'
     ]);
 });
